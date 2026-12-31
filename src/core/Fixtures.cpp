@@ -159,6 +159,10 @@ void drawGate(Pen& pen, Plan const& plan, LayoutObject const& o, Around const& d
     }
     switch (gate) {
         // ---- as in the originals ----
+        case Gate::Octagram:        // Flat Wave: two black squares, a rhomb with a light line inside
+            for (float r : {0.f, 45.f}) d.rect(0, 0, 1.62f * R + 14, 1.62f * R + 14, Frame, 1, r);
+            d.gem(0, 0, 2 * R + 17, 2 * R + 17, Edge, 2); d.gem(0, 0, 2 * R + 11, 2 * R + 11, Texture, 3); d.circle(2 * R - 8, SIGNAL, 4); d.circle(2 * R - 14, Frame, 5);
+            break;
         case Gate::Cog:             // Nine Circles: an orange ring full of black teeth
             d.gear(2 * R + 26, Far, Frame, 1); d.circle(2 * R + 2, Far, 3);
             d.spin(8, R * .84f, [&](float u, float v, float r, int) { d.rect(u, v, R * .22f, R * .3f, Frame, 4, r); });
@@ -346,7 +350,8 @@ void drawGate(Pen& pen, Plan const& plan, LayoutObject const& o, Around const& d
         }
         case Gate::Vent:            // Magma: slabs of rock that float on the glow
             d.put(1886, 0, 0, 0, R / 13, R / 12, Light, 1); d.disc(0, 0, 2 * a + 26, 2 * b + 26, CapDark, 2); d.disc(0, 0, 2 * a + 19, 2 * b + 19, CapTop, 3);
-            d.each(9, 9, [&](float u, float v, float r, int i) { float w = i % 2 ? 12.f : 15.f; P n = d.at_(r + 90, 1), k = d.at_(r, 1); auto q = [&](float s, float t) { return P{u + n.x * s + k.x * t, v + n.y * s + k.y * t}; }; for (int pass : {0, 1}) { float t = pass * 1.8f; P c = q(0, 0); std::vector<P> l {q(-w + t, -7 + t), q(-w * .7f + t, 7 - t), q(w * .2f, 11 - t), q(w - t, 5 - t), q(w * .8f - t, -8 + t)}; for (int j = 0; j < 5; j++) d.face(c, l[j], l[(j + 1) % 5], pass ? (i % 2 ? Fill : Texture) : Frame, 4 + pass); } });
+            if (plan.craft != Craft::None && plan.thrift > 3) d.each(9, 9, [&](float u, float v, float r, int i) { d.rect(u, v, i % 2 ? 24.f : 29.f, 17, Frame, 4, r); d.rect(u, v, i % 2 ? 20.f : 25.f, 13, i % 2 ? Fill : Texture, 5, r); });
+            else d.each(9, 9, [&](float u, float v, float r, int i) { float w = i % 2 ? 12.f : 15.f; P n = d.at_(r + 90, 1), k = d.at_(r, 1); auto q = [&](float s, float t) { return P{u + n.x * s + k.x * t, v + n.y * s + k.y * t}; }; for (int pass : {0, 1}) { float t = pass * 1.8f; P c = q(0, 0); std::vector<P> l {q(-w + t, -7 + t), q(-w * .7f + t, 7 - t), q(w * .2f, 11 - t), q(w - t, 5 - t), q(w * .8f - t, -8 + t)}; for (int j = 0; j < 5; j++) d.face(c, l[j], l[(j + 1) % 5], pass ? (i % 2 ? Fill : Texture) : Frame, 4 + pass); } });
             for (int i = -2; i <= 2; i++) if (upright) { P p {i * 13.f, b + 15 - i * i * 4.f}; d.horn(p.x, p.y, 9, i % 2 ? 15.f : 23.f, i % 2 ? 4.f : -4.f, CapTop, 3); }
             d.opening(7);
             break;
@@ -437,9 +442,14 @@ void drawGate(Pen& pen, Plan const& plan, LayoutObject const& o, Around const& d
             }
             break;
         }
+        case Gate::Tunnel:          // Evolution: the first of a row of frames that goes on in real depth
+            d.rect(0, 0, 40, 2 * b + 14, rim, 6); d.rect(0, 0, 35, 2 * b + 9, Main, 7); d.rect(0, 0, 32, 2 * b + 6, Fill, 8);
+            d.put(1011, 0, -b * .4f, 0, 32 / 30.f, (b * 1.2f + 3) / 30, SIGNAL, 9);
+            for (int e : {-1, 1}) for (int f : {-1, 1}) { d.rect(e * 19.f, f * (b + 6), 6, 6, SIGNAL, 10); d.rect(e * 19.f, f * (b + 6), 3, 3, Fill, 11); }
+            break;
         case Gate::Tentacles:       // Abyss: arms that hold it
             d.each(8, 0, [&](float u, float v, float r, int i) {
-                float dir = i % 2 ? 1.f : -1.f, q = r; P p {u, v}; for (int k = 0; k < 9; k++) { float z = 15 - k * 1.45f; d.disc(p.x, p.y, z, z, rim, 2); d.disc(p.x, p.y, z - 3, z - 3, Fill, 3); if (k % 2 == 1) { P n = d.at_(q + dir * 90, z * .22f); d.disc(p.x + n.x, p.y + n.y, z * .3f, z * .3f, Accent, 4); } P s = d.at_(q, z * .46f); p = {p.x + s.x, p.y + s.y}; q += dir * (4 + k * 6.5f); }
+                float dir = i % 2 ? 1.f : -1.f, q = r; P p {u, v}; if (plan.craft != Craft::None && plan.thrift > 1 && i % 2) return; for (int k = 0; k < 9; k++) { float z = 15 - k * 1.45f; d.disc(p.x, p.y, z, z, rim, 2); d.disc(p.x, p.y, z - 3, z - 3, Fill, 3); if (k % 2 == 1) { P n = d.at_(q + dir * 90, z * .22f); d.disc(p.x + n.x, p.y + n.y, z * .3f, z * .3f, Accent, 4); } P s = d.at_(q, z * .46f); p = {p.x + s.x, p.y + s.y}; q += dir * (4 + k * 6.5f); }
             }, .5f);
             d.plate(6, rim, Fill, 5, 1.8f); d.each(16, 3.4f, [&](float u, float v, float, int i) { d.disc(u, v, i % 2 ? 3.f : 4.6f, i % 2 ? 3.f : 4.6f, i % 4 ? int(Accent) : SIGNAL, 7); }); d.plate(0, rim, Fill, 8, 1.3f); d.opening(10);
             break;

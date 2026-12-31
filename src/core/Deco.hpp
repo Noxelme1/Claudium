@@ -62,11 +62,11 @@ inline constexpr std::array<char const*, 6> CONTOUR_NAMES { "none", "wire", "bri
 enum class Kit { None, Foundry, Gothic, Tech, Bloodbath, Tartarus, SonicWave };
 inline constexpr std::array<char const*, 7> KIT_NAMES { "none", "foundry", "gothic", "tech", "bloodbath", "tartarus", "sonicwave" };
 // The shape of the spikes, every style has its own. Auto takes one that suits the material.
-enum class SpikeForm { Auto, Thorn, Claw, Shard, Lance, Drill, Flame, Rock, Holo, Split, Blade, Steps, Cone, Frame, Sting, Tiles, Burst, Fin, Blood, Circles, Sonic, Tartar, Dead, Dream, Wind, Dash, Grate, Window, Stake, Harpoon, Peak, Coil, Halftone, Spire, Ringed, Shell, Bamboo, Obelisk, Trace, Duo, Dripstone, Trident, Eclipse, Tower, Nested, Facets, Lotus, Wheat, Tentacle, Flask, Rose, Bolt, Slats };
-inline constexpr std::array<char const*, 53> SPIKE_FORM_NAMES { "auto", "thorn", "claw", "shard", "lance", "drill", "flame", "rock", "holo", "split", "blade", "steps", "cone", "frame", "sting", "tiles", "burst", "fin", "blood", "circles", "sonic", "tartar", "dead", "dream", "wind", "dash", "grate", "window", "stake", "harpoon", "peak", "coil", "halftone", "spire", "ringed", "shell", "bamboo", "obelisk", "trace", "duo", "dripstone", "trident", "eclipse", "tower", "nested", "facets", "lotus", "wheat", "tentacle", "flask", "rose", "bolt", "slats" };
+enum class SpikeForm { Auto, Thorn, Claw, Shard, Lance, Drill, Flame, Rock, Holo, Split, Blade, Steps, Cone, Frame, Sting, Tiles, Burst, Fin, Blood, Circles, Sonic, Tartar, Dead, Dream, Wind, Dash, Grate, Window, Stake, Harpoon, Peak, Coil, Halftone, Spire, Ringed, Shell, Bamboo, Obelisk, Trace, Duo, Dripstone, Trident, Eclipse, Tower, Nested, Facets, Lotus, Wheat, Tentacle, Flask, Rose, Bolt, Slats, Prism, Kite };
+inline constexpr std::array<char const*, 55> SPIKE_FORM_NAMES { "auto", "thorn", "claw", "shard", "lance", "drill", "flame", "rock", "holo", "split", "blade", "steps", "cone", "frame", "sting", "tiles", "burst", "fin", "blood", "circles", "sonic", "tartar", "dead", "dream", "wind", "dash", "grate", "window", "stake", "harpoon", "peak", "coil", "halftone", "spire", "ringed", "shell", "bamboo", "obelisk", "trace", "duo", "dripstone", "trident", "eclipse", "tower", "nested", "facets", "lotus", "wheat", "tentacle", "flask", "rose", "bolt", "slats", "prism", "kite" };
 // What is built around a portal.
-enum class Gate { Auto, Machine, Arch, Crystal, Wreath, Rune, Bracket, Neon, Maw, Blocks, Orbit, Stripes, Cells, Rays, Cog, Blood, Zigzag, Hexagon, Beams, Spokes, Notched, Dashes, Press, Rosette, Posts, Helm, Frost, Arc, Boom, Gable, Saturn, Panes, Shell, Fronds, Splash, Chip, Shuriken, Halves, Geode, Vent, Pylon, Corona, Sign, Draft, Nested, Facets, Moon, Roses, Bolts, Sun, Canyon, Tank, Tentacles };
-inline constexpr std::array<char const*, 53> GATE_NAMES { "auto", "machine", "arch", "crystal", "wreath", "rune", "bracket", "neon", "maw", "blocks", "orbit", "stripes", "cells", "rays", "cog", "blood", "zigzag", "hexagon", "beams", "spokes", "notched", "dashes", "press", "rosette", "posts", "helm", "frost", "arc", "boom", "gable", "saturn", "panes", "shell", "fronds", "splash", "chip", "shuriken", "halves", "geode", "vent", "pylon", "corona", "sign", "draft", "nested", "facets", "moon", "roses", "bolts", "sun", "canyon", "tank", "tentacles" };
+enum class Gate { Auto, Machine, Arch, Crystal, Wreath, Rune, Bracket, Neon, Maw, Blocks, Orbit, Stripes, Cells, Rays, Cog, Blood, Zigzag, Hexagon, Beams, Spokes, Notched, Dashes, Press, Rosette, Posts, Helm, Frost, Arc, Boom, Gable, Saturn, Panes, Shell, Fronds, Splash, Chip, Shuriken, Halves, Geode, Vent, Pylon, Corona, Sign, Draft, Nested, Facets, Moon, Roses, Bolts, Sun, Canyon, Tank, Tentacles, Tunnel, Octagram };
+inline constexpr std::array<char const*, 55> GATE_NAMES { "auto", "machine", "arch", "crystal", "wreath", "rune", "bracket", "neon", "maw", "blocks", "orbit", "stripes", "cells", "rays", "cog", "blood", "zigzag", "hexagon", "beams", "spokes", "notched", "dashes", "press", "rosette", "posts", "helm", "frost", "arc", "boom", "gable", "saturn", "panes", "shell", "fronds", "splash", "chip", "shuriken", "halves", "geode", "vent", "pylon", "corona", "sign", "draft", "nested", "facets", "moon", "roses", "bolts", "sun", "canyon", "tank", "tentacles", "tunnel", "octagram" };
 enum class Silhouette { None, Thorns, Rocks, Spikes, Leaves };
 inline constexpr std::array<char const*, 5> SILHOUETTE_NAMES { "none", "thorns", "rocks", "spikes", "leaves" };
 enum class Backdrop { Grid, Blocks, Triangles, Rays, Echo, City, Bricks, Columns, Shards, Hexes, Peaks, Pines, Arches, Clouds, Islands, Factory, Aurora, Cavern, Rings, Stripes, Sea, Dots,
@@ -82,6 +82,9 @@ inline constexpr std::array<char const*, 10> CAP_NAMES { "none", "grass", "snow"
 enum class Support { None, Pillars, Truss, Chains };
 inline constexpr std::array<char const*, 4> SUPPORT_NAMES { "none", "pillars", "truss", "chains" };
 
+// Styles with a picture, a drawing for the blocks and shapes in front that are made for them alone, see Craft.cpp.
+enum class Craft { None, Tide, Abyss, Cave, Dragon, Jungle, Eclipse, Lava, Ice, Storm, Relic, Space, City, Diorama, Furnace, Circuit, Gem, Midnight, Flat };
+
 struct Plan {
     std::string title, summary;
     int texture = 0;
@@ -94,6 +97,8 @@ struct Plan {
     Kit kit = Kit::None;
     int thrift = 0;             // set by the engine when the object limit is reached: 1 to 3 leave out more and more
     bool solidSide = false;     // the frame is filled
+    bool depth = false;         // real perspective while playing, see Stage.hpp
+    Craft craft = Craft::None;
     Contour contour = Contour::None;
     bool orderly = false;       // everything sits on a regular, mirrored grid instead of being scattered
     float pulseBpm = 0;         // 0 = no pulse
@@ -185,7 +190,7 @@ inline RGB slotColor(Palette const& p, int slot) { return slot == SIGNAL ? RGB{2
 bool slotBlending(int slot);
 
 inline constexpr int GROUP_COUNT = 2;
-Result decorate(Layout const&, Plan const&, uint32_t seed, size_t maxObjects, int firstChannel, int firstGroup = 1);
+Result decorate(Layout const&, Plan const&, uint32_t seed, size_t maxObjects, int firstChannel, int firstGroup = 1, std::vector<int> const& groups = {});     // groups: free ones, only styles with real depth need them
 std::string toLevelString(std::vector<Out> const&, int firstChannel, int marker, int firstGroup = 1);
 
 struct Beat { float bpm = 0, start = 0, clarity = 0; };   // clarity below 3: rather a guess
@@ -193,8 +198,8 @@ Beat findBeat(std::vector<float> const& mono, float rate);
 
 // ---- built-in themes (the styles to pick from, also examples for Claude) ----
 std::vector<std::string> presetNames();
-enum class Category { Detailed, Famous, Nature, Places, Fantasy, Glow, Modern };
-inline constexpr std::array<char const*, 7> CATEGORY_NAMES { "Detailed", "Famous", "Nature", "Places", "Fantasy", "Glow", "Modern" };
+enum class Category { Detailed, Famous, Nature, Places, Fantasy, Glow, Modern, Experimental, Classic };
+inline constexpr std::array<char const*, 9> CATEGORY_NAMES { "Detailed", "Famous", "Nature", "Places", "Fantasy", "Glow", "Modern", "3D", "Classic" };
 Category presetCategory(std::string const& name);
 Plan preset(std::string const& name, size_t theme = 0);
 

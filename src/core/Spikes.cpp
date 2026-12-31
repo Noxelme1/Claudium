@@ -450,6 +450,15 @@ void shape(Drawer d, SpikeForm form) {
             d.bar(-W * .06f, H * .08f, W * .0f, H * .4f, t * 1.2f, mark, MARK); d.bar(0, H * .4f, W * .14f, H * .44f, t * 1.2f, mark, MARK); d.bar(W * .14f, H * .44f, W * .09f, H * .76f, t * 1.2f, mark, MARK);
             for (int e : {-1, 1}) d.tri(e * W * .4f, 0, W * .16f, H * .3f, e * 12.f, line, LINE);
             break;
+        case SpikeForm::Prism:          // Evolution: the front of a pyramid, its sides are drawn in real depth
+            d.tri(0, 0, W, H, 0, mark, LINE); d.tri(0, 0, W * .94f, H * .5f, 0, Texture, BODY); d.tri(0, H * .02f, W * .8f, H * .82f, 0, mark, SOFT);
+            if (d.section % 2) { d.tri(0, H * .1f, W * .5f, H * .56f, 0, Fill, MARK); d.tri(0, H * .13f, W * .38f, H * .42f, 0, CapTop, TOP); }
+            else { d.bar(0, H * .99f, -W * .5f, 0, 1, line, TOP); d.bar(0, H * .99f, W * .5f, 0, 1, line, TOP); }
+            break;
+        case SpikeForm::Kite:           // Flat Wave: flat black, a light rhomb lies in it
+            d.tri(0, 0, W, H, 0, Frame, LINE); d.rect(0, H * .02f, W, 2 * t, Frame, LINE);
+            d.gem(0, H * .34f, W * .42f, H * .5f, Edge, BODY); d.gem(0, H * .34f, W * .42f - 2.6f * t, H * .5f - 3.4f * t, Texture, MARK);
+            break;
         case SpikeForm::Slats: {        // Retro Wave: cut into stripes like its sun
             float v = 0;
             for (int i = 0; i < 6; i++) {

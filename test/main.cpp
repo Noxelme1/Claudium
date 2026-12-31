@@ -30,6 +30,7 @@ static void write(std::string const& path, Plan const& p, Result r, Layout const
     for (int s = 0; s < CHANNEL_COUNT; s++) f << slotColor(c, s).r << " " << slotColor(c, s).g << " " << slotColor(c, s).b << " " << slotOpacity(p, s) << " " << slotBlending(s) << "\n";
     f << toLevelString(r.objects, 100, 777);
 }
+static std::vector<int> freeGroups() { std::vector<int> g; for (int i = 9000; i > 100; i--) g.push_back(i); return g; }
 static Layout sample() {
     Layout l;
     auto block = [&](int cx, int cy, int w = 1, int h = 1) { for (int i = 0; i < w; i++) for (int j = 0; j < h; j++) l.objects.push_back({Kind::Solid, 1, (cx + i) * 30.f + 15, (cy + j) * 30.f + 15, 30, 30}); };
@@ -51,7 +52,7 @@ int main(int argc, char** argv) {
         auto b = findBeat(d, 22050); printf("%.2f BPM, start %.3f, clarity %.1f\n", b.bpm, b.start, b.clarity); return 0;
     }
     if (argc == 5) {    // out file, style, layout file, theme
-        auto l = load(argv[3]); auto p = preset(argv[2], size_t(atoi(argv[4]))); auto r = decorate(l, p, 7, 1000000, 100);
+        auto l = load(argv[3]); auto p = preset(argv[2], size_t(atoi(argv[4]))); if (getenv("THRIFT")) p.thrift = atoi(getenv("THRIFT")); auto r = decorate(l, p, 7, getenv("LIMIT") ? size_t(atoi(getenv("LIMIT"))) : 1000000, 100, 1, freeGroups());
         size_t blocks = 0, drawn = 0;
         for (auto& o : l.objects) blocks += o.kind == Kind::Solid || o.kind == Kind::Slope;
         for (auto i : r.covered) drawn += l.objects[i].kind == Kind::Solid || l.objects[i].kind == Kind::Slope;
@@ -68,7 +69,8 @@ int main(int argc, char** argv) {
     for (auto& n : presetNames()) {
         auto p = preset(n); p.pulseBpm = 140;
         for (auto& m : p.modules) for (auto& x : m.parts) if (!findObject(x.object)) { printf("unknown object %s in %s\n", x.object.c_str(), n.c_str()); return 1; }
-        auto r = decorate(l, p, 7, 20000, 100), again = decorate(l, p, 7, 20000, 100);
+        auto free = freeGroups();
+        auto r = decorate(l, p, 7, 20000, 100, 1, free), again = decorate(l, p, 7, 20000, 100, 1, free);
         if (toLevelString(r.objects, 100, 777) != toLevelString(again.objects, 100, 777)) { puts("not deterministic"); return 1; }
         // Nothing may pulse with the music.
         auto text = toLevelString(r.objects, 100, 777);

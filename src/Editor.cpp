@@ -184,8 +184,8 @@ int freeChannels(LevelEditorLayer* lel) {
     return 0;
 }
 
-// Two groups in a row that nothing uses.
-int freeGroups(LevelEditorLayer* lel) {
+// Two groups in a row that nothing uses, and all the other free ones.
+int freeGroups(LevelEditorLayer* lel, std::vector<int>& spare) {
     std::unordered_set<int> used;
     for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) {
         if (!o) continue;
@@ -195,7 +195,9 @@ int freeGroups(LevelEditorLayer* lel) {
     for (int first = 9990; first > 0; first--) {
         bool ok = true;
         for (int i = 0; i < deco::GROUP_COUNT && ok; i++) ok = !used.contains(first + i);
-        if (ok) return first;
+        if (!ok) continue;
+        for (int g = 9998; g > 0; g--) if (!used.contains(g) && (g < first || g >= first + deco::GROUP_COUNT)) spare.push_back(g);
+        return first;
     }
     return 0;
 }
@@ -324,11 +326,12 @@ Result<editor::Report> editor::apply(LevelEditorLayer* lel, deco::Plan const& wa
     if (s.layout.objects.empty()) return Err(only ? "Nothing here. Scroll to your layout." : "The level is empty. Build a layout first.");
 
     removeObjects(lel);
-    int first = freeChannels(lel), group = freeGroups(lel);
+    std::vector<int> spare;
+    int first = freeChannels(lel), group = freeGroups(lel, spare);
     if (!first || !group) return Err("No free color channels or groups left.");
 
     size_t limit = Mod::get()->getSavedValue<bool>("no-limit") ? 10'000'000 : size_t(Mod::get()->getSettingValue<int64_t>("max-objects"));
-    auto result = deco::decorate(s.layout, plan, seed, limit, first, group);
+    auto result = deco::decorate(s.layout, plan, seed, limit, first, group, spare);
     if (result.objects.empty() && result.painted.empty()) return Err("There was nothing to decorate.");
     for (auto& o : result.objects) o.x += shift;
 

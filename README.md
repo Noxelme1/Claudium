@@ -18,7 +18,8 @@ Claudium is a [Geode](https://geode-sdk.org) mod for Geometry Dash. It reads the
 
 ## What it does
 
-- **52 styles**, each with its own spikes and its own frames for orbs and portals. Eight of them are modelled on famous levels.
+- **54 styles**, each with its own spikes and its own frames for orbs and portals. Eight of them are modelled on famous levels.
+- **A 3D style** (experimental). The walls and roofs of *Diorama 3D* shift with the camera while you play.
 - **Follows your level.** Touching blocks become one shape, slopes are filled, and scenery goes where the player's camera is.
 - **Preview first.** See a style on the part of the level you are looking at before anything is kept.
 - **12 color themes** for every style, or five colors of your own.
@@ -72,7 +73,7 @@ To update, replace the old file with the new one. macOS, Android and iOS are not
 | Motion | Lets some of the decoration move |
 | Color changes | Changes the mood in the course of the level |
 | Beat pulse | Makes the glow pulse with the song |
-| No object limit | Ignores the limit in the settings (40,000 objects by default) |
+| No object limit | Ignores the limit in the settings (80,000 objects by default) |
 | Orbs and portals | Frames around orbs, pads and portals (experimental) |
 
 **Detect** finds the tempo of the song. You can also type the BPM yourself.
@@ -81,7 +82,7 @@ To update, replace the old file with the new one. macOS, Android and iOS are not
 
 ### Own Idea (optional)
 
-Type something like *"a flooded library at night"* and Claude designs a style for it. This is the only feature that needs the internet, an [Anthropic API key](https://platform.claude.com) and API credit, which costs money. All 52 built-in styles work offline and for free.
+Type something like *"a flooded library at night"* and Claude designs a style for it. This is the only feature that needs the internet, an [Anthropic API key](https://platform.claude.com) and API credit, which costs money. All built-in styles work offline and for free.
 
 - Your description, a short summary of the level (its size, the number of blocks, slopes and spikes, and the game modes) and the current style are sent to the Anthropic API. The level itself is not.
 - The key is stored **unencrypted** in the mod settings on your PC. Never share that file. You can set the environment variable `ANTHROPIC_API_KEY` instead.
@@ -97,6 +98,10 @@ The pictures are rendered with a preview tool from the real objects, so details 
 **Famous**, modelled on well-known levels without copying any parts of them
 
 ![Nine Circles, Bloodbath, Sonic Wave, Tartarus, Deadlocked, The Nightmare, Windy Landscape, Fingerdash](docs/famous.png)
+
+**3D** (experimental), the same spot from three camera positions
+
+![Diorama 3D from three camera positions](docs/3d.png)
 
 <details>
 <summary><b>Nature</b> (12)</summary>
@@ -123,13 +128,24 @@ The pictures are rendered with a preview tool from the real objects, so details 
 
 </details>
 <details>
-<summary><b>Modern</b> (8)</summary>
+<summary><b>Modern</b> (9)</summary>
 
-![Pop Art, Orbit, Glass, Midnight, Monochrome, Blueprint, Low Poly, Storm](docs/modern.png)
+![Pop Art, Orbit, Glass, Midnight, Monochrome, Blueprint, Low Poly, Storm, Flat Wave](docs/modern.png)
+
+</details>
+<details>
+<summary><b>Classic</b> (16)</summary>
+
+Version 1.5 rebuilt 16 styles. The old versions are still here, unchanged, in case you liked them more.
+
+![The old versions of Tide, Abyss, Crystal Cave, Dragon Scale, Jungle, Eclipse, Inferno, Frozen, Storm, Relic, Deep Space, Night City, Clockwork, Circuit, Low Poly and Midnight](docs/classic.png)
 
 </details>
 
 ## FAQ
+
+**The 3D style looks flat or broken in the editor.**
+Triggers create the depth, so it only shows while the level is running. Start a playtest to see it.
 
 **The level lags after decorating.**
 Lower *Max. objects* in the settings, or turn off *Background* or *Details* in the tools, and decorate again.
@@ -164,6 +180,8 @@ The result is `build/noxel.claudium.geode`.
 | --- | --- |
 | `src/core` | The decorator itself. It does not depend on Geode or the game |
 | `src/core/Presets.cpp`, `Famous.cpp` | The styles |
+| `src/core/Craft.cpp` | Scenery and block materials of the styles rebuilt in 1.5 |
+| `src/core/Stage.cpp` | The 3D style |
 | `src/Editor.cpp` | Reads the level and places the objects |
 | `src/main.cpp` | The windows in the editor |
 | `src/Claude.cpp` | *Own Idea* |

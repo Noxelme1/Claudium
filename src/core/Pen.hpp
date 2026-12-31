@@ -95,6 +95,15 @@ void drawScene(Pen& pen, Plan const& plan, Backdrop scene);
 bool drawVista(Pen& pen, Backdrop scene);       // those that belong to a single style, false if it is none of them
 bool drawBuildings(Pen& pen, Backdrop scene);
 bool drawFace(Pen& pen, Pattern pattern, WorkTile const& t, float s = 1);       // the same for blocks
+// Composed by hand, see Craft.cpp. open: sides that face the air, 1 north, 2 east, 4 south, 8 west.
+struct CraftBox { float x, y, w, h; int open; float lid = 0; };      // lid: what the material on top covers
+void drawCraftBox(Pen& pen, Craft craft, CraftBox const& box, int thrift);
+void drawCraftEdge(Pen& pen, Craft craft, Surface const& s, bool covered, int thrift);     // covered: a material lies on its top sides
+void drawCraftWedge(Pen& pen, Craft craft, Pen::P a, Pen::P b, Pen::P c);
+void drawCraftSpikes(Pen& pen, Craft craft, std::vector<SpikeSpot> const& row, int thrift);
+void drawCraftScene(Pen& pen, Craft craft, int thrift);
+void drawCraftLand(Pen& pen, Craft craft, int layer, int thrift);      // ground behind the level, 0 far away, 1 close
+void drawCraftFront(Pen& pen, Craft craft, std::function<float(float, float, bool)> const& room, int thrift);
 void drawPattern(Pen& pen, Backdrop scene);     // the regular, built ones among them
 
 } // namespace deco

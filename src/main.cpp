@@ -74,6 +74,7 @@ bool decorate(deco::Plan plan, bool structureOnly = false) {
     auto s = fmt::format("{}: {} objects", structureOnly ? "Structure" : plan.title, r.placed);
     if (final.pulseBpm > 0) s += fmt::format(", synced to {:.4g} BPM", final.pulseBpm);
     if (r.truncated) s += ", limit reached";
+    if (final.depth) s += ". Playtest to see the depth";
     if (r.played) s += ", along your playtest path";
     if (r.decorated) s += ". It has deco already, try Tools > Make layout";
     Notification::create(s, NotificationIcon::Success, 3)->show();
@@ -92,11 +93,11 @@ void toggleFavorite(std::string const& name) {
     Mod::get()->setSavedValue<std::string>("favorites", s);
 }
 
-// All, favorites, then the categories.
+// All, favorites, then the categories. The old versions of improved styles only show up in their own tab.
 constexpr int TABS = 2 + int(deco::CATEGORY_NAMES.size());
 std::vector<std::string> stylesIn(int tab) {
     std::vector<std::string> r;
-    for (auto& n : deco::presetNames()) if (tab == 0 || (tab == 1 ? isFavorite(n) : int(deco::presetCategory(n)) == tab - 2)) r.push_back(n);
+    for (auto& n : deco::presetNames()) if (tab == 0 ? deco::presetCategory(n) != deco::Category::Classic : tab == 1 ? isFavorite(n) : int(deco::presetCategory(n)) == tab - 2) r.push_back(n);
     return r;
 }
 
@@ -351,6 +352,7 @@ private:
     void label() {
         auto& themes = deco::themes();
         auto s = deco::preset(s_session.preset).title;
+        if (deco::presetCategory(s_session.preset) == deco::Category::Classic) s += " (Classic)";
         if (s_session.theme) s += fmt::format(" - {}", themes[s_session.theme].name);
         m_name->setString(s.c_str());
         m_name->limitLabelWidth(142, .5f, .1f);
@@ -374,7 +376,7 @@ private:
     // The arrows stay inside of the tab the style was picked from.
     static std::vector<std::string> styles() {
         auto names = stylesIn(s_tab);
-        return names.empty() ? deco::presetNames() : names;
+        return names.empty() ? stylesIn(0) : names;
     }
 
     void onStar(CCObject*) {

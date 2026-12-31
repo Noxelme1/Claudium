@@ -136,7 +136,7 @@ void drawTrim(Pen& pen, Plan const& plan, Surface const& s) {
             l.tiles(14, [&](float a, float w, int) { l.put(916, a, 1.7f, w * .55f / 15, .28f, CapDark, CapDark, 1, 5); });
             break;
         case Cap::Neon:
-            if (plan.glow > 0) l.glow(24, Light, -1, 2);
+            if (plan.glow > 0 && plan.craft == Craft::None) l.glow(24, Light, -1, 2);
             l.tiles(24, [&](float a, float w, int i) { if (i % 2) l.put(916, a, 1.4f, w * .7f / 15, .12f, CapTop, CapTop, 1, 5); });
             break;
         case Cap::Leaves:

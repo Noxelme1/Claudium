@@ -3,7 +3,7 @@
 	"gd": { "win": "2.2091" },
 	"id": "noxel.claudium",
 	"name": "Claudium",
-	"version": "v1.4.3",
+	"version": "v1.5.0",
 	"developer": "Noxel",
 	"description": "Decorates your level in the editor. Pick a style, preview it on your own level, use it.",
 	"tags": ["editor", "utility"],
@@ -30,7 +30,7 @@
 			"type": "int",
 			"name": "Max. objects",
 			"description": "Upper limit per level. Fewer objects mean less lag. The switch No object limit in the Tools window turns this off.",
-			"default": 40000, "min": 500, "max": 120000
+			"default": 80000, "min": 500, "max": 200000
 		}
 	}
 }

@@ -672,6 +672,80 @@ Plan jungle() {
     return p;
 }
 
+// ---- the same styles again, composed by hand. The ones above stay as they were, they are in the Classic tab. ----
+
+// keep: which of the small things stay, the rest is part of the picture now.
+Plan crafted(Plan p, Craft craft, std::vector<char const*> keep, std::vector<std::array<unsigned, 5>> rows) {
+    p.craft = craft; p.patterns = {Pattern::Plain}; p.edge = 0; p.texture = 0; p.frame = Silhouette::None; p.backdrop.clear();
+    std::erase_if(p.modules, [&](Module const& m) { return std::none_of(keep.begin(), keep.end(), [&](char const* k) { return m.name == k; }); });
+    // fill, silhouettes, far, near, shade
+    for (size_t i = 0; i < rows.size() && i < p.sections.size(); i++) {
+        auto& c = p.sections[i].colors.slots;
+        c[Fill] = hex(rows[i][0]); c[Frame] = hex(rows[i][1]); c[Far] = hex(rows[i][2]); c[Near] = hex(rows[i][3]); c[Shade] = hex(rows[i][4]);
+    }
+    return p;
+}
+Plan tide2() { return crafted(tide(), Craft::Tide, {"shards"}, {{0x020812, 0x01040a, 0x0a3460, 0x061f40, 0x1068d0}, {0x0a0212, 0x050108, 0x34105c, 0x200838, 0x8a24d8}}); }
+Plan abyss2() { return crafted(abyss(), Craft::Abyss, {"seaweed", "bubbles"}, {{0x03181f, 0x010c10, 0x0f5c70, 0x0a4252, 0x1f98a8}, {0x050e20, 0x020712, 0x1a3c78, 0x122a56, 0x3058b8}}); }
+Plan cave2() { return crafted(cave(), Craft::Cave, {"dust"}, {{0x0a0614, 0x05030b, 0x33205c, 0x20133c, 0x8a4ce8}, {0x050e18, 0x03080e, 0x17405e, 0x0e2a42, 0x2c90e0}}); }
+Plan dragon2() { return crafted(dragon(), Craft::Dragon, {"horns", "embers"}, {{0x051614, 0x020b0a, 0x135048, 0x0b3632, 0x24806a}, {0x18060a, 0x0c0305, 0x5a1a28, 0x3c101a, 0x9c2c3c}}); }
+Plan jungle2() { return crafted(jungle(), Craft::Jungle, {"ferns", "fireflies"}, {{0x0a1a10, 0x03100a, 0x1f6c50, 0x104a36, 0x4c8c40}, {0x0a1820, 0x030e14, 0x1f5c74, 0x10405a, 0x3c8c94}}); }
+Plan eclipse2() { return crafted(eclipse(), Craft::Eclipse, {"ash"}, {{0x080102, 0x050001, 0x40080e, 0x1a0305, 0xa81824}, {0x060209, 0x030105, 0x30123c, 0x150819, 0x7a28b4}}); }
+Plan lava2() { return crafted(lava(), Craft::Lava, {"embers"}, {{0x0c0403, 0x060201, 0x5a180e, 0x300c08, 0xe0400c}, {0x0a0208, 0x050104, 0x4e0e38, 0x290720, 0xd81c50}}); }
+Plan ice2() { return crafted(ice(), Craft::Ice, {"snow"}, {{0x0c2c4c, 0x0a2440, 0x5ca0d4, 0x4080b8, 0x58b4f0}, {0x0a1636, 0x060e24, 0x30509c, 0x203a78, 0x4c70e8}}); }
+Plan storm2() { return crafted(storm(), Craft::Storm, {"rain", "rod"}, {{0x080c10, 0x030507, 0x36464f, 0x1c262e, 0x54748c}, {0x0a0814, 0x050409, 0x423862, 0x231c38, 0x6c60a4}}); }
+Plan relic2() {
+    auto p = crafted(relic(), Craft::Relic, {"tufts"}, {{0x0a0d02, 0x040500, 0x4a5412, 0x1e2406, 0x8c9c1c}, {0x0e0602, 0x060200, 0x6a3614, 0x2c1606, 0xb0682c}});
+    p.sections[0].colors.bg = hex(0x4c5810); p.sections[0].colors.slots[Haze] = hex(0xa8b43c); p.sections[1].colors.bg = hex(0x6e3812); p.sections[1].colors.slots[Haze] = hex(0xd89450);
+    return p;
+}
+Plan space2() { return crafted(space(), Craft::Space, {"stars", "beacon"}, {{0x07071a, 0x03030e, 0x2e2468, 0x1a1644, 0x5c48e0}, {0x100818, 0x08040d, 0x50205c, 0x301446, 0xb844c0}}); }
+Plan nightcity2() { return crafted(nightcity(), Craft::City, {"street_lamp"}, {{0x07040e, 0x030108, 0x3c1470, 0x1c0a3c, 0x4c34a0}, {0x0c030a, 0x050104, 0x601846, 0x320c26, 0x94386c}}); }
+
+Plan machine2() {
+    auto p = crafted(machine(), Craft::Furnace, {"pipe"}, {{0x120803, 0x060301, 0x8c4410, 0x1e0d05, 0xd87818}, {0x07131a, 0x02080c, 0x256480, 0x081c28, 0x3c9cc0}});
+    p.sections[0].colors.bg = hex(0x7a3a0e); p.sections[0].colors.slots[Haze] = hex(0xd08430); p.sections[1].colors.bg = hex(0x1c4a60); p.sections[1].colors.slots[Haze] = hex(0x7cd0e8);
+    return p;
+}
+Plan circuit2() {
+    auto p = crafted(circuit(), Craft::Circuit, {"bits"}, {{0x040a20, 0x01030a, 0x0c3a74, 0x081a48, 0x1c78c8}, {0x03150e, 0x010805, 0x0c5038, 0x062c24, 0x1c9468}});
+    auto &a = p.sections[0].colors, &b = p.sections[1].colors; a.bg = hex(0x06184a); a.slots[Main] = hex(0x2c9cf0); a.slots[Detail] = hex(0x5024b0); b.bg = hex(0x04301e); b.slots[Main] = hex(0x24c080); b.slots[Detail] = hex(0x1c6c9c);
+    return p;
+}
+Plan lowpoly2() { return crafted(lowpoly(), Craft::Gem, {"splinters"}, {{0x180c34, 0x0a0518, 0x40288a, 0x24124e, 0x8a5ce8}, {0x082432, 0x031018, 0x1c6c88, 0x0c3a50, 0x40b0d0}}); }
+Plan midnight2() {
+    auto p = crafted(slaughter(), Craft::Midnight, {"squares"}, {{0x030716, 0x010208, 0x0c2a78, 0x050f38, 0x1c58d8}, {0x120306, 0x060103, 0x5c1020, 0x2a060e, 0xd02c40}});
+    auto &a = p.sections[0].colors, &b = p.sections[1].colors; a.bg = hex(0x0c2468); a.slots[Texture] = hex(0x1a48b8); a.slots[Main] = hex(0x3c8cf8); a.slots[Edge] = hex(0xb8e0ff); a.slots[Accent] = hex(0x40f0ff); a.slots[Glow] = hex(0x1850ff); a.slots[Light] = hex(0x1c48d0);
+    b.slots[Texture] = hex(0x9c2034); b.slots[Main] = hex(0xf05058);
+    return p;
+}
+// Flat areas, one thick black line, a light one along its inside and a band that follows both. Nothing glows, nothing fades.
+Plan flatwave() {
+    Plan p; p.title = "Flat Wave"; p.edgeWidth = 4.6f; p.glow = 0; p.craft = Craft::Flat;
+    look(p, {Pattern::Plain}, 6, 2, Silhouette::None, {});
+    p.sections = {
+        {0,  pal(0xc85a80, 0x8c3458, {0xff7a9c, 0xff98b8, 0xffecf8, 0xffb0c8, 0xff7a9c, 0xe87ca0, 0xd0648c, 0xfff060, 0xb84c74, 0xa03c64, 0xd8688e, 0x0a0408, 0xffecf8, 0x0a0408, 0xe07898})},
+        {50, pal(0x3c78a8, 0x1c4870, {0x50c0d8, 0x7cdcec, 0xf0ffff, 0xa0ecff, 0x50c0d8, 0x64acd0, 0x4c94bc, 0xff7c5c, 0x306a98, 0x245884, 0x4888b4, 0x040810, 0xf0ffff, 0x040810, 0x5898c0})},
+    };
+    p.sections[0].colors.slots[Shade] = p.sections[0].colors.slots[Fill]; p.sections[1].colors.slots[Shade] = p.sections[1].colors.slots[Fill];
+    p.modules = {
+        M("chips", Sky, 150, .5f, {P("diamond", 0, 0, .4f, 0, Frame), P("diamond", 0, 0, .2f, 0, Edge)}),
+    };
+    return p;
+}
+
+// Real perspective, see Stage.hpp. Matt bodies in one light, no glowing lines: the shades of the sides make the depth.
+// Fill: fronts, top lines: tops, main: left sides, detail: right sides, frame: undersides, accent, far, near: spikes and roofs, texture: shadows.
+Plan diorama() {
+    Plan p; p.title = "Diorama 3D"; p.edgeWidth = 1.2f; p.glow = .12f; p.depth = true; p.craft = Craft::Diorama;
+    look(p, {Pattern::Plain}, 0, 1, Silhouette::None, {});
+    p.sections = {
+        {0,  pal(0xf4b48c, 0xb85560, {0xe9785f, 0x9c5668, 0xfff1d4, 0xffd090, 0x8c3450, 0xb5485c, 0x7a3354, 0x2b98a0, 0x1b6f80, 0x124c60, 0xffe0b0, 0x54264a, 0xffd9a6, 0xe58f76, 0xee9d84})},
+        {50, pal(0x4a78a8, 0x22466e, {0x4f8fb8, 0x2c4c78, 0xf0fbff, 0x90d0ff, 0x1c3460, 0x376a9c, 0x274c7c, 0xffa04c, 0xd4683c, 0x94403c, 0xa8d8ff, 0x1a2c54, 0xcaf2f2, 0x70a8c8, 0x6a9cc4})},
+    };
+    return p;
+}
+
 struct Entry { char const* name; Plan (*make)(); Support support; Category category; SpikeForm spike; Gate gate; };
 std::vector<Entry> const& entries() {
     static std::vector<Entry> const e {
@@ -686,9 +760,10 @@ std::vector<Entry> const& entries() {
         {"nightmare", nightmare, Support::None, Category::Famous, SpikeForm::Dream, Gate::Spokes},
         {"windy", windyLandscape, Support::None, Category::Famous, SpikeForm::Wind, Gate::Notched},
         {"fingerdash", fingerdash, Support::Chains, Category::Famous, SpikeForm::Dash, Gate::Dashes},
+        {"diorama", diorama, Support::None, Category::Experimental, SpikeForm::Prism, Gate::Tunnel},
         {"islands", islands, Support::None, Category::Nature, SpikeForm::Stake, Gate::Posts},
         {"harbor", harbor, Support::Pillars, Category::Places, SpikeForm::Harpoon, Gate::Helm},
-        {"dragon", dragon, Support::Chains, Category::Fantasy, SpikeForm::Claw, Gate::Maw},
+        {"dragon", dragon2, Support::Chains, Category::Fantasy, SpikeForm::Claw, Gate::Maw},
         {"aurora", aurora, Support::None, Category::Nature, SpikeForm::Peak, Gate::Frost},
         {"reactor", reactor, Support::Truss, Category::Places, SpikeForm::Coil, Gate::Arc},
         {"pop", pop, Support::None, Category::Modern, SpikeForm::Halftone, Gate::Boom},
@@ -697,36 +772,53 @@ std::vector<Entry> const& entries() {
         {"orbit", orbit, Support::Pillars, Category::Modern, SpikeForm::Ringed, Gate::Saturn},
         {"glass", glass, Support::None, Category::Modern, SpikeForm::Tiles, Gate::Panes},
         {"bay", bay, Support::Pillars, Category::Nature, SpikeForm::Shell, Gate::Shell},
-        {"jungle", jungle, Support::Pillars, Category::Nature, SpikeForm::Bamboo, Gate::Fronds},
-        {"relic", relic, Support::Pillars, Category::Fantasy, SpikeForm::Obelisk, Gate::Rune},
-        {"tide", tide, Support::Truss, Category::Nature, SpikeForm::Fin, Gate::Splash},
-        {"circuit", circuit, Support::Truss, Category::Glow, SpikeForm::Trace, Gate::Chip},
-        {"midnight", slaughter, Support::Pillars, Category::Modern, SpikeForm::Blade, Gate::Shuriken},
+        {"jungle", jungle2, Support::Pillars, Category::Nature, SpikeForm::Bamboo, Gate::Fronds},
+        {"relic", relic2, Support::Pillars, Category::Fantasy, SpikeForm::Obelisk, Gate::Rune},
+        {"tide", tide2, Support::Truss, Category::Nature, SpikeForm::Fin, Gate::Splash},
+        {"circuit", circuit2, Support::Truss, Category::Glow, SpikeForm::Trace, Gate::Chip},
+        {"midnight", midnight2, Support::Pillars, Category::Modern, SpikeForm::Blade, Gate::Shuriken},
         {"mono", mono, Support::Pillars, Category::Modern, SpikeForm::Duo, Gate::Halves},
-        {"cave", cave, Support::Chains, Category::Nature, SpikeForm::Dripstone, Gate::Geode},
+        {"cave", cave2, Support::Chains, Category::Nature, SpikeForm::Dripstone, Gate::Geode},
         {"neon", neon, Support::Pillars, Category::Glow, SpikeForm::Holo, Gate::Neon},
         {"forest", forest, Support::None, Category::Nature, SpikeForm::Thorn, Gate::Wreath},
-        {"ice", ice, Support::None, Category::Nature, SpikeForm::Shard, Gate::Crystal},
-        {"lava", lava, Support::Chains, Category::Fantasy, SpikeForm::Flame, Gate::Vent},
-        {"space", space, Support::None, Category::Fantasy, SpikeForm::Burst, Gate::Orbit},
+        {"ice", ice2, Support::None, Category::Nature, SpikeForm::Shard, Gate::Crystal},
+        {"lava", lava2, Support::Chains, Category::Fantasy, SpikeForm::Flame, Gate::Vent},
+        {"space", space2, Support::None, Category::Fantasy, SpikeForm::Burst, Gate::Orbit},
         {"temple", temple, Support::Pillars, Category::Places, SpikeForm::Trident, Gate::Pylon},
-        {"machine", machine, Support::Truss, Category::Places, SpikeForm::Drill, Gate::Machine},
+        {"machine", machine2, Support::Truss, Category::Places, SpikeForm::Drill, Gate::Machine},
         {"candy", candy, Support::Pillars, Category::Fantasy, SpikeForm::Cone, Gate::Stripes},
-        {"eclipse", eclipse, Support::Pillars, Category::Glow, SpikeForm::Eclipse, Gate::Corona},
-        {"nightcity", nightcity, Support::Pillars, Category::Places, SpikeForm::Tower, Gate::Sign},
+        {"eclipse", eclipse2, Support::Pillars, Category::Glow, SpikeForm::Eclipse, Gate::Corona},
+        {"nightcity", nightcity2, Support::Pillars, Category::Places, SpikeForm::Tower, Gate::Sign},
         {"blueprint", blueprint, Support::Truss, Category::Modern, SpikeForm::Frame, Gate::Draft},
         {"core", core, Support::None, Category::Glow, SpikeForm::Nested, Gate::Nested},
-        {"lowpoly", lowpoly, Support::None, Category::Modern, SpikeForm::Facets, Gate::Facets},
+        {"lowpoly", lowpoly2, Support::None, Category::Modern, SpikeForm::Facets, Gate::Facets},
         {"moonlit", moonlit, Support::Chains, Category::Fantasy, SpikeForm::Lotus, Gate::Moon},
         {"golden", golden, Support::Pillars, Category::Nature, SpikeForm::Wheat, Gate::Rays},
-        {"abyss", abyss, Support::None, Category::Nature, SpikeForm::Tentacle, Gate::Tentacles},
+        {"abyss", abyss2, Support::None, Category::Nature, SpikeForm::Tentacle, Gate::Tentacles},
         {"hive", hive, Support::None, Category::Fantasy, SpikeForm::Sting, Gate::Cells},
         {"castle", castle, Support::Pillars, Category::Places, SpikeForm::Lance, Gate::Arch},
         {"toxiclab", toxiclab, Support::Truss, Category::Places, SpikeForm::Flask, Gate::Tank},
         {"rosegarden", rosegarden, Support::Truss, Category::Nature, SpikeForm::Rose, Gate::Roses},
-        {"storm", storm, Support::Chains, Category::Modern, SpikeForm::Bolt, Gate::Bolts},
+        {"storm", storm2, Support::Chains, Category::Modern, SpikeForm::Bolt, Gate::Bolts},
         {"retro", retro, Support::Pillars, Category::Glow, SpikeForm::Slats, Gate::Sun},
         {"desert", desert, Support::None, Category::Nature, SpikeForm::Rock, Gate::Canyon},
+        {"flatwave", flatwave, Support::None, Category::Modern, SpikeForm::Kite, Gate::Octagram},
+        {"tide-classic", tide, Support::Truss, Category::Classic, SpikeForm::Fin, Gate::Splash},
+        {"abyss-classic", abyss, Support::None, Category::Classic, SpikeForm::Tentacle, Gate::Tentacles},
+        {"cave-classic", cave, Support::Chains, Category::Classic, SpikeForm::Dripstone, Gate::Geode},
+        {"dragon-classic", dragon, Support::Chains, Category::Classic, SpikeForm::Claw, Gate::Maw},
+        {"jungle-classic", jungle, Support::Pillars, Category::Classic, SpikeForm::Bamboo, Gate::Fronds},
+        {"eclipse-classic", eclipse, Support::Pillars, Category::Classic, SpikeForm::Eclipse, Gate::Corona},
+        {"lava-classic", lava, Support::Chains, Category::Classic, SpikeForm::Flame, Gate::Vent},
+        {"ice-classic", ice, Support::None, Category::Classic, SpikeForm::Shard, Gate::Crystal},
+        {"storm-classic", storm, Support::Chains, Category::Classic, SpikeForm::Bolt, Gate::Bolts},
+        {"relic-classic", relic, Support::Pillars, Category::Classic, SpikeForm::Obelisk, Gate::Rune},
+        {"space-classic", space, Support::None, Category::Classic, SpikeForm::Burst, Gate::Orbit},
+        {"nightcity-classic", nightcity, Support::Pillars, Category::Classic, SpikeForm::Tower, Gate::Sign},
+        {"machine-classic", machine, Support::Truss, Category::Classic, SpikeForm::Drill, Gate::Machine},
+        {"circuit-classic", circuit, Support::Truss, Category::Classic, SpikeForm::Trace, Gate::Chip},
+        {"lowpoly-classic", lowpoly, Support::None, Category::Classic, SpikeForm::Facets, Gate::Facets},
+        {"midnight-classic", slaughter, Support::Pillars, Category::Classic, SpikeForm::Blade, Gate::Shuriken},
     };
     return e;
 }
