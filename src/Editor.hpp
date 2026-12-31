@@ -1,0 +1,27 @@
+#pragma once
+#include "core/Deco.hpp"
+#include <Geode/Geode.hpp>
+#include <optional>
+
+namespace editor {
+    struct Report { size_t placed = 0; bool truncated = false, decorated = false, played = false; };    // played: the path comes from a playtest
+    struct Stripped { size_t removed = 0, kept = 0, hidden = 0; std::string backup; };
+    struct Range { float from, to; };
+
+    std::string describe(LevelEditorLayer* lel);
+    // With a range only that part of the level gets a still picture in the first colours, for the preview.
+    geode::Result<Report> apply(LevelEditorLayer* lel, deco::Plan const& plan, uint32_t seed, std::optional<Range> only = std::nullopt);
+    void recolor(LevelEditorLayer* lel, deco::Plan const& plan);    // only the colours of what apply placed last
+    size_t remove(LevelEditorLayer* lel);                           // returns how many objects were deleted
+    Range visibleRange(LevelEditorLayer* lel);
+    // Deletes all decoration of a finished level. A copy of the level is saved first.
+    geode::Result<Stripped> makeLayout(LevelEditorLayer* lel, bool showHidden);
+
+    // Everything a preview replaces.
+    struct Color { int channel; cocos2d::ccColor3B color; float opacity; bool blending; int copy, player; };
+    struct Colors { geode::Ref<GJGameLevel> level; std::vector<Color> list; };
+    struct Before { std::string deco; std::vector<geode::Ref<GameObject>> hidden; std::vector<Color> colors; Colors original; };
+    Before remember(LevelEditorLayer* lel);
+    void restoreColors(LevelEditorLayer* lel, Before const& before);
+    void restore(LevelEditorLayer* lel, Before const& before);
+}

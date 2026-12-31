@@ -1,0 +1,36 @@
+{
+	"geode": "6.1.0",
+	"gd": { "win": "2.2091" },
+	"id": "noxel.claudium",
+	"name": "Claudium",
+	"version": "v1.4.3",
+	"developer": "Noxel",
+	"description": "Decorates your level in the editor. Pick a style, preview it on your own level, use it.",
+	"tags": ["editor", "utility"],
+	"dependencies": { "geode.node-ids": ">=v1.23.3" },
+	"resources": { "sprites": ["resources/*.png"] },
+	"settings": {
+		"ai-title": { "type": "title", "name": "Claude" },
+		"api-key": {
+			"type": "string",
+			"name": "API key",
+			"description": "Your Anthropic API key (platform.claude.com). Only needed for the Own Idea button, all built-in styles work without it. It is stored unencrypted in the mod settings on this PC. The environment variable ANTHROPIC_API_KEY works too.",
+			"default": "",
+			"filter": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+		},
+		"model": {
+			"type": "string",
+			"name": "Model",
+			"description": "Opus makes the best decoration, Sonnet and Haiku are faster and cheaper.",
+			"default": "claude-opus-5-6",
+			"one-of": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
+		},
+		"deco-title": { "type": "title", "name": "Decoration" },
+		"max-objects": {
+			"type": "int",
+			"name": "Max. objects",
+			"description": "Upper limit per level. Fewer objects mean less lag. The switch No object limit in the Tools window turns this off.",
+			"default": 40000, "min": 500, "max": 120000
+		}
+	}
+}
