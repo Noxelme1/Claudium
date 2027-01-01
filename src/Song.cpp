@@ -13,9 +13,17 @@ Result<deco::Beat> song::listen(LevelEditorLayer* lel) {
         ? std::string(MusicDownloadManager::sharedState()->pathForSong(level->m_songID))
         : std::string(CCFileUtils::get()->fullPathForFilename(std::string(LevelTools::getAudioFileName(level->m_audioTrack)).c_str(), false));
 
+    std::vector<std::string> paths {path};
+#ifdef GEODE_IS_ANDROID
+    // The songs of the official levels are inside of the app package there.
+    if (level->m_songID <= 0) paths.insert(paths.begin(), "file:///android_asset/" + std::string(LevelTools::getAudioFileName(level->m_audioTrack)));
+#endif
     FMOD::Sound* sound = nullptr;
-    if (FMODAudioEngine::get()->m_system->createSound(path.c_str(), FMOD_OPENONLY | FMOD_ACCURATETIME, nullptr, &sound) != FMOD_OK || !sound)
-        return Err("The song is not on this PC. Download it first.");
+    for (auto& p : paths) {
+        if (FMODAudioEngine::get()->m_system->createSound(p.c_str(), FMOD_OPENONLY | FMOD_ACCURATETIME, nullptr, &sound) == FMOD_OK && sound) break;
+        sound = nullptr;
+    }
+    if (!sound) return Err("The song is not on this device. Download it first.");
     struct Release { FMOD::Sound* s; ~Release() { s->release(); } } release {sound};
 
     FMOD_SOUND_FORMAT format;

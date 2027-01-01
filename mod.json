@@ -1,9 +1,9 @@
 {
 	"geode": "6.1.0",
-	"gd": { "win": "2.2091" },
+	"gd": { "win": "2.2091", "mac": "2.2091", "android": "2.2091", "ios": "2.2091" },
 	"id": "noxel.claudium",
 	"name": "Claudium",
-	"version": "v1.5.0",
+	"version": "v1.6.0",
 	"developer": "Noxel",
 	"description": "Decorates your level in the editor. Pick a style, preview it on your own level, use it.",
 	"tags": ["editor", "utility"],
@@ -14,7 +14,7 @@
 		"api-key": {
 			"type": "string",
 			"name": "API key",
-			"description": "Your Anthropic API key (platform.claude.com). Only needed for the Own Idea button, all built-in styles work without it. It is stored unencrypted in the mod settings on this PC. The environment variable ANTHROPIC_API_KEY works too.",
+			"description": "Your Anthropic API key (platform.claude.com). Only needed for the Own Idea button, all built-in styles work without it. It is stored unencrypted in the mod settings on this device. The environment variable ANTHROPIC_API_KEY works too.",
 			"default": "",
 			"filter": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 		},
@@ -30,7 +30,7 @@
 			"type": "int",
 			"name": "Max. objects",
 			"description": "Upper limit per level. Fewer objects mean less lag. The switch No object limit in the Tools window turns this off.",
-			"default": 80000, "min": 500, "max": 200000
+			"default": { "win": 80000, "mac": 80000, "android": 40000, "ios": 40000 }, "min": 500, "max": 200000
 		}
 	}
 }

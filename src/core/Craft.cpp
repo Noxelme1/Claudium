@@ -382,7 +382,7 @@ void growth(Hand const& d, Craft craft, float u, float l, Rng& rng, bool hangs) 
 } // namespace
 
 void drawCraftBox(Pen& pen, Craft craft, CraftBox const& b, int thrift) {
-    auto rng = Rng{uint64_t(int(b.x) * 7919 + int(b.y) * 104729 + int(craft))};
+    auto rng = Rng{uint64_t(int64_t(b.x) * 7919 + int64_t(b.y) * 104729 + int(craft))};
     if (craft == Craft::City) return house(pen, b, rng);
     if (craft == Craft::Diorama) return niches(pen, b);
     if (craft == Craft::Flat) { if (std::min(b.w, b.h) > 50) emblem({pen, b.x, b.y}, craft, std::min({b.w, b.h, 110.f}) - 34, true, rng); return; }     // calm areas, no pattern

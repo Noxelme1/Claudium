@@ -13,6 +13,9 @@
 using namespace geode::prelude;
 
 namespace {
+// Phones and tablets get larger buttons, a finger needs more room than a mouse.
+constexpr bool MOBILE = GEODE_DESKTOP(false) GEODE_MOBILE(true);
+
 // What was used last in this level, so that a colour or a shuffle can build on it.
 struct Session {
     Ref<GJGameLevel> level;
@@ -108,6 +111,20 @@ T* make() {
     delete p;
     return nullptr;
 }
+
+// On a 4:3 screen some windows are wider than the screen. The opening animation would undo the scale.
+void fit(Popup* popup, CCNode* layer) {
+    float scale = (CCDirector::get()->getWinSize().width - 8) / (layer->getContentWidth() + 12);
+    if (scale >= 1) return;
+    popup->m_noElasticity = true;
+    layer->setScale(scale);
+}
+
+// Moves a window up while the keyboard of a phone would cover the text field.
+void avoidKeyboard(TextInput* input, CCNode* layer) {
+    input->setKeyboardOffsetCallback([layer](float offset) { layer->setPositionY(layer->getPositionY() + offset); });
+    input->setKeyboardHideCallback([layer, y = layer->getPositionY()] { layer->setPositionY(y); });
+}
 }
 
 // An idea in the creator's own words. Needs an API key, everything else works without one.
@@ -129,6 +146,7 @@ public:
         m_input->setMaxCharCount(600);
         m_input->setString(s_session.prompt);
         m_mainLayer->addChildAtPosition(m_input, Anchor::Center, {0, 24});
+        avoidKeyboard(m_input, m_mainLayer);
 
         m_status = SimpleTextArea::create("", "chatFont.fnt", .65f, W - 60);
         m_status->setAlignment(kCCTextAlignmentCenter);
@@ -217,12 +235,12 @@ public:
         auto reset = CCMenuItemSpriteExtra::create(spr, this, menu_selector(ColorsPopup::onReset));
         reset->setPosition({W / 2, 18});
         m_menu->addChild(reset);
-        this->draw();
+        this->showColors();
         return true;
     }
 
 private:
-    void draw() {
+    void showColors() {
         auto plan = currentPlan();
         for (size_t i = 0; i < m_swatches.size(); i++) {
             m_swatches[i]->clear();
@@ -238,14 +256,14 @@ private:
         if (!picker) return;
         picker->setCallback([self = Ref(this), i](ccColor4B const& c) {
             s_session.own[i] = deco::RGB{c.r, c.g, c.b};
-            self->draw();
+            self->showColors();
         });
         picker->show();
     }
 
     void onReset(CCObject*) {
         s_session.own = {};
-        this->draw();
+        this->showColors();
     }
 };
 
@@ -267,6 +285,7 @@ public:
         if (!Popup::init(W, H)) return false;
         this->setOpacity(0);
         m_mainLayer->setPositionY(CCDirector::get()->getWinSize().height - H / 2 - 5);
+        fit(this, m_mainLayer);
 
         m_menu = CCMenu::create();
         m_menu->setPosition({0, 0});
@@ -501,6 +520,7 @@ public:
             s_session.beat.bpm = v >= 30 && v <= 400 ? v : 0;
         });
         m_mainLayer->addChild(m_bpm);
+        avoidKeyboard(m_bpm, m_mainLayer);
         auto spr = ButtonSprite::create("Detect", "goldFont.fnt", "GJ_button_02.png", .8f);
         spr->setScale(.6f);
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(ToolsPopup::onDetect));
@@ -542,7 +562,8 @@ private:
 };
 
 class DecoPopup : public Popup {
-    static constexpr float W = 440, H = 276, CARD_W = 78, CARD_H = 44, SIDE = 82;
+    static constexpr float W = MOBILE ? 518 : 440, H = 276, CARD_W = 78, CARD_H = 44, SIDE = MOBILE ? 160 : 82;
+    static constexpr int TAB_COLUMNS = MOBILE ? 2 : 1, TAB_ROWS = (TABS + TAB_COLUMNS - 1) / TAB_COLUMNS;
     static constexpr size_t PER_PAGE = 12;
     CCMenu* m_grid = nullptr;
     CCMenu* m_tabs = nullptr;
@@ -555,6 +576,7 @@ class DecoPopup : public Popup {
 public:
     bool init() override {
         if (!Popup::init(W, H)) return false;
+        fit(this, m_mainLayer);
         auto lel = LevelEditorLayer::get();
         if (s_session.level != lel->m_level) s_session = {lel->m_level};
 
@@ -589,11 +611,11 @@ public:
 
         for (int side : {0, 1}) {
             auto spr = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
-            spr->setScale(.25f);
+            spr->setScale(MOBILE ? .42f : .25f);
             spr->setFlipX(side == 0);
             auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(DecoPopup::onPage));
             btn->setTag(side ? 1 : -1);
-            btn->setPosition({middle() + (side ? 32.f : -32.f), 54});
+            btn->setPosition({middle() + (side ? 1.f : -1.f) * (MOBILE ? 46 : 32), 54});
             menu->addChild(btn);
             m_arrows[side] = btn;
         }
@@ -608,9 +630,9 @@ public:
 
         auto button = [&](char const* label, char const* bg, float x, SEL_MenuHandler cb) {
             auto spr = ButtonSprite::create(label, "goldFont.fnt", bg, .8f);
-            spr->setScale(.56f);
+            spr->setScale(MOBILE ? .64f : .56f);
             auto btn = CCMenuItemSpriteExtra::create(spr, this, cb);
-            btn->setPosition({x, 24.5f});
+            btn->setPosition({x * W / 440, 24.5f});
             menu->addChild(btn);
         };
         button("Shuffle", "GJ_button_02.png", 60, menu_selector(DecoPopup::onShuffle));
@@ -618,7 +640,7 @@ public:
         button("Tools", "GJ_button_05.png", 275, menu_selector(DecoPopup::onTools));
         button("Remove", "GJ_button_06.png", 350, menu_selector(DecoPopup::onRemove));
         auto gear = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
-        gear->setScale(.4f);
+        gear->setScale(MOBILE ? .48f : .4f);
         auto btn = CCMenuItemSpriteExtra::create(gear, this, menu_selector(DecoPopup::onSettings));
         btn->setPosition({W - 27, 24.5f});
         menu->addChild(btn);
@@ -633,26 +655,26 @@ private:
     void showTab(int tab) {
         s_tab = tab;
         m_tabs->removeAllChildren();
-        float step = 189.f / TABS, h = step - 4;
+        float step = 189.f / TAB_ROWS, h = step - 4, w = (SIDE - 14 - 4 * (TAB_COLUMNS - 1)) / TAB_COLUMNS;
         for (int i = 0; i < TABS; i++) {
             auto node = CCNode::create();
-            node->setContentSize({SIDE - 14, h});
+            node->setContentSize({w, h});
             bool on = i == tab;
             auto bg = CCScale9Sprite::create("square02b_001.png");
             bg->setScale(.4f);
-            bg->setContentSize({(SIDE - 14) / .4f, h / .4f});
+            bg->setContentSize({w / .4f, h / .4f});
             bg->setColor(on ? ccColor3B{255, 190, 60} : ccColor3B{0, 0, 0});
             bg->setOpacity(on ? 255 : 90);
-            bg->setPosition({(SIDE - 14) / 2, h / 2});
+            bg->setPosition({w / 2, h / 2});
             node->addChild(bg);
             auto label = CCLabelBMFont::create(i == 0 ? "All" : i == 1 ? "Favorites" : deco::CATEGORY_NAMES[i - 2], "bigFont.fnt");
-            label->limitLabelWidth(SIDE - 24, .36f, .1f);
-            label->setPosition({(SIDE - 14) / 2, h / 2 + 1});
+            label->limitLabelWidth(w - 10, MOBILE ? .42f : .36f, .1f);
+            label->setPosition({w / 2, h / 2 + 1});
             node->addChild(label);
             auto btn = CCMenuItemSpriteExtra::create(node, this, menu_selector(DecoPopup::onTab));
             btn->setTag(i);
             btn->m_scaleMultiplier = 1.05f;
-            btn->setPosition({10 + (SIDE - 8) / 2, 234.5f - h / 2 - i * step});
+            btn->setPosition({13 + w / 2 + float(i % TAB_COLUMNS) * (w + 4), 234.5f - h / 2 - float(i / TAB_COLUMNS) * step});
             m_tabs->addChild(btn);
         }
         m_names = stylesIn(tab);

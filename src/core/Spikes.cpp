@@ -501,7 +501,7 @@ SpikeForm spikeForm(Plan const& p) {
 void drawSpike(Pen& pen, Plan const& plan, SpikeSpot const& s) {
     float r = s.rot * DEG, sn = std::sin(r), cs = std::cos(r);
     bool dark = plan.spikes == 2, tiny = s.w < 15 || s.h < 10;
-    auto seed = unsigned(int(s.x * 7) * 73856093 ^ int(s.y * 7) * 19349663) >> 5;
+    auto seed = (unsigned(int(s.x * 7)) * 73856093u ^ unsigned(int(s.y * 7)) * 19349663u) >> 5;
     Drawer d {pen, s.x - sn * s.h / 2, s.y - cs * s.h / 2, s.rot, sn, cs, s.w, s.h, std::clamp(s.h / 30, .55f, 1.6f) * 1.5f,
         Edge, dark ? Frame : Fill, dark ? Texture : Shade, Accent, seed % 2 == 1, plan.thrift < 1};
     d.body_ = d.body; d.column = std::abs(int(std::floor((s.x * cs - s.y * sn) / 30))); d.section = pen.part(s.x);

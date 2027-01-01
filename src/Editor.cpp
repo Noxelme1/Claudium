@@ -134,7 +134,7 @@ Scan scan(LevelEditorLayer* lel) {
         }
         l.warped = std::abs(o->getRotationX() - o->getRotationY()) > .5f;
         l.light = brightness(lel, o);
-        l.layer = int(o->getObjectZLayer());
+        l.layer = int(o->m_zLayer != ZLayer::Default ? o->m_zLayer : o->m_defaultZLayer);     // the getter is missing on iOS
         l.groups = groupsOf(o);
         decor += kind == deco::Kind::Decor;
         s.layout.objects.push_back(std::move(l));
