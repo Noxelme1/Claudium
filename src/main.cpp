@@ -50,9 +50,10 @@ bool enabled(size_t i) { return Mod::get()->getSavedValue<bool>(OPTIONS[i].key, 
 deco::Plan withOptions(deco::Plan p) {
     if (!enabled(0)) { p.background = false; p.frame = deco::Silhouette::None; }
     if (!enabled(1)) p.modules.clear();
-    if (!enabled(2)) p.support = deco::Support::None;
-    p.motion = enabled(3);
+    if (!enabled(2)) { p.support = deco::Support::None; p.growth = false; }
     p.fixtures = enabled(7);
+    if (p.build != deco::Build::None) return p;     // nothing moves in a structure
+    p.motion = enabled(3);
     if (!enabled(4) && !p.sections.empty()) p.sections.resize(1);
     if (!enabled(5)) p.pulseBpm = 0;
     else if (s_session.beat.bpm > 0) { p.pulseBpm = s_session.beat.bpm; p.pulseStart = s_session.beat.start; }
@@ -60,28 +61,28 @@ deco::Plan withOptions(deco::Plan p) {
 }
 
 // Decorates the open level. Returns whether it worked, the player gets told either way.
-bool decorate(deco::Plan plan, bool structureOnly = false) {
+bool decorate(deco::Plan plan) {
     auto lel = LevelEditorLayer::get();
     if (!lel) return false;
-    if (enabled(5) && !s_session.listened && s_session.beat.bpm == 0) {
+    if (enabled(5) && plan.build == deco::Build::None && !s_session.listened && s_session.beat.bpm == 0) {
         s_session.listened = true;
         if (auto beat = song::listen(lel); beat && beat.unwrap().clarity >= song::CLEAR) s_session.beat = beat.unwrap();
     }
-    auto final = structureOnly ? plan : withOptions(plan);
+    auto final = withOptions(plan);
     auto res = editor::apply(lel, final, std::random_device{}());
     if (!res) {
         Notification::create(res.unwrapErr(), NotificationIcon::Error, 3)->show();
         return false;
     }
     auto r = res.unwrap();
-    auto s = fmt::format("{}: {} objects", structureOnly ? "Structure" : plan.title, r.placed);
+    auto s = fmt::format("{}: {} objects", plan.title, r.placed);
     if (final.pulseBpm > 0) s += fmt::format(", synced to {:.4g} BPM", final.pulseBpm);
     if (r.truncated) s += ", limit reached";
     if (final.depth) s += ". Playtest to see the depth";
     if (r.played) s += ", along your playtest path";
     if (r.decorated) s += ". It has deco already, try Tools > Make layout";
     Notification::create(s, NotificationIcon::Success, 3)->show();
-    if (!structureOnly) s_session.plan = std::move(plan);
+    s_session.plan = std::move(plan);
     return true;
 }
 
@@ -96,11 +97,11 @@ void toggleFavorite(std::string const& name) {
     Mod::get()->setSavedValue<std::string>("favorites", s);
 }
 
-// All, favorites, then the categories. The old versions of improved styles only show up in their own tab.
-constexpr int TABS = 2 + int(deco::CATEGORY_NAMES.size());
+// All, favorites, then the categories. Structures and the old versions of improved styles only show up in their own tabs.
+constexpr int TABS = 2 + int(deco::CATEGORY_NAMES.size()), STRUCTURE_TAB = 2 + int(deco::Category::Structure);
 std::vector<std::string> stylesIn(int tab) {
     std::vector<std::string> r;
-    for (auto& n : deco::presetNames()) if (tab == 0 ? deco::presetCategory(n) != deco::Category::Classic : tab == 1 ? isFavorite(n) : int(deco::presetCategory(n)) == tab - 2) r.push_back(n);
+    for (auto& n : deco::presetNames()) if (tab == 0 ? deco::presetCategory(n) < deco::Category::Classic : tab == 1 ? isFavorite(n) : int(deco::presetCategory(n)) == tab - 2) r.push_back(n);
     return r;
 }
 
@@ -636,7 +637,7 @@ public:
             menu->addChild(btn);
         };
         button("Shuffle", "GJ_button_02.png", 60, menu_selector(DecoPopup::onShuffle));
-        button("Structure only", "GJ_button_04.png", 168, menu_selector(DecoPopup::onStructure));
+        button("Structure", "GJ_button_04.png", 166, menu_selector(DecoPopup::onStructure));
         button("Tools", "GJ_button_05.png", 275, menu_selector(DecoPopup::onTools));
         button("Remove", "GJ_button_06.png", 350, menu_selector(DecoPopup::onRemove));
         auto gear = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
@@ -715,15 +716,8 @@ private:
     }
     void onPage(CCObject* sender) { this->showPage((m_page + pages() + sender->getTag()) % pages()); }
 
-    // Only the blocks, spikes and what carries them. No background, no details, no triggers.
-    void onStructure(CCObject*) {
-        auto p = deco::preset(s_session.preset.empty() ? deco::presetNames()[0] : s_session.preset, s_session.theme);
-        p.background = false;
-        p.frame = deco::Silhouette::None;
-        p.modules.clear();
-        p.sections.resize(1);
-        if (decorate(std::move(p), true)) this->onClose(nullptr);
-    }
+    // Styles that only work out the shape of the layout: blocks, spikes and what the platforms stand on or hang from.
+    void onStructure(CCObject*) { this->showTab(STRUCTURE_TAB); }
 
     void onTools(CCObject*) { if (auto p = make<ToolsPopup>()) p->show(); }
 

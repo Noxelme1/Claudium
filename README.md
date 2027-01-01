@@ -19,6 +19,7 @@ Claudium is a [Geode](https://geode-sdk.org) mod for Geometry Dash. It reads the
 ## What it does
 
 - **54 styles**, each with its own spikes and its own frames for orbs and portals. Eight of them are modelled on famous levels.
+- **14 structure styles** that only shape the layout: blocks, spikes, and what the platforms stand on or hang from.
 - **A 3D style** (experimental). The walls and roofs of *Diorama 3D* shift with the camera while you play.
 - **Follows your level.** Touching blocks become one shape, slopes are filled, and scenery goes where the player's camera is.
 - **Preview first.** See a style on the part of the level you are looking at before anything is kept.
@@ -31,15 +32,21 @@ Claudium is a [Geode](https://geode-sdk.org) mod for Geometry Dash. It reads the
 
 ## Install
 
-You need **Geometry Dash 2.2091 on Windows** and **[Geode](https://geode-sdk.org/install) 6.1.0 or newer**.
+You need **Geometry Dash 2.2091** and **[Geode](https://geode-sdk.org/install) 6.1.0 or newer**.
+
+One file works on Windows, macOS, Android and iOS. The versions for phones and macOS are new and have not been tested much yet.
 
 1. Install the **node IDs** mod from the Geode mod list in the game, if you don't have it yet.
 2. Download `noxel.claudium.geode` from the [latest release](../../releases/latest).
-3. Close the game and put the file into the `geode/mods` folder of Geometry Dash. With Steam that is usually
-   `C:\Program Files (x86)\Steam\steamapps\common\Geometry Dash\geode\mods`
+3. Close the game and put the file into the `geode/mods` folder:
+   - **Windows (Steam):** usually `C:\Program Files (x86)\Steam\steamapps\common\Geometry Dash\geode\mods`
+   - **Android:** `Android/media/com.geode.launcher/game/geode/mods`
+   - **iOS and macOS:** the `geode/mods` folder inside the game folder of Geode
 4. Start the game. Claudium shows up in the Geode mod list.
 
-To update, replace the old file with the new one. macOS, Android and iOS are not supported.
+Instead of steps 3 and 4 you can also use the button in the Geode mod list that installs a mod from a file, then restart the game.
+
+To update, replace the old file with the new one.
 
 ## How to use
 
@@ -58,7 +65,7 @@ To update, replace the old file with the new one. macOS, Android and iOS are not
 | Button | What it does |
 | --- | --- |
 | **Shuffle** | Decorates again in the same style with a different arrangement |
-| **Structure only** | Only shapes the blocks, without scenery |
+| **Structure** | Opens the styles that only shape the layout |
 | **Tools** | Switches, song tempo and *Make layout* |
 | **Remove** | Deletes everything Claudium added, your layout stays |
 | **Gear** | Mod settings: object limit and the API key for *Own Idea* |
@@ -73,7 +80,7 @@ To update, replace the old file with the new one. macOS, Android and iOS are not
 | Motion | Lets some of the decoration move |
 | Color changes | Changes the mood in the course of the level |
 | Beat pulse | Makes the glow pulse with the song |
-| No object limit | Ignores the limit in the settings (80,000 objects by default) |
+| No object limit | Ignores the limit in the settings (80,000 objects by default, 40,000 on phones) |
 | Orbs and portals | Frames around orbs, pads and portals (experimental) |
 
 **Detect** finds the tempo of the song. You can also type the BPM yourself.
@@ -85,7 +92,7 @@ To update, replace the old file with the new one. macOS, Android and iOS are not
 Type something like *"a flooded library at night"* and Claude designs a style for it. This is the only feature that needs the internet, an [Anthropic API key](https://platform.claude.com) and API credit, which costs money. All built-in styles work offline and for free.
 
 - Your description, a short summary of the level (its size, the number of blocks, slopes and spikes, and the game modes) and the current style are sent to the Anthropic API. The level itself is not.
-- The key is stored **unencrypted** in the mod settings on your PC. Never share that file. You can set the environment variable `ANTHROPIC_API_KEY` instead.
+- The key is stored **unencrypted** in the mod settings on your device. Never share that file. You can set the environment variable `ANTHROPIC_API_KEY` instead.
 
 ## Styles
 
@@ -98,6 +105,10 @@ The pictures are rendered with a preview tool from the real objects, so details 
 **Famous**, modelled on well-known levels without copying any parts of them
 
 ![Nine Circles, Bloodbath, Sonic Wave, Tartarus, Deadlocked, The Nightmare, Windy Landscape, Fingerdash](docs/famous.png)
+
+**Structure** (14), only the shape of the layout without scenery. Good as a base for your own decoration
+
+![Steps, Pillars, Girders, Rock, Chains, Angles, Chunks, Masonry, Arches, Wireframe, Pipes, Crystals, Drops, Hexagons](docs/structure.png)
 
 **3D** (experimental), the same spot from three camera positions
 
@@ -174,13 +185,14 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILE
 cmake --build build
 ```
 
-The result is `build/noxel.claudium.geode`.
+The result is `build/noxel.claudium.geode`. It only works on the system it was built for. The workflow in `.github/workflows` builds one file for all systems.
 
 | Folder | What is in it |
 | --- | --- |
 | `src/core` | The decorator itself. It does not depend on Geode or the game |
 | `src/core/Presets.cpp`, `Famous.cpp` | The styles |
 | `src/core/Craft.cpp` | Scenery and block materials of the styles rebuilt in 1.5 |
+| `src/core/Build.cpp` | The structure styles |
 | `src/core/Stage.cpp` | The 3D style |
 | `src/Editor.cpp` | Reads the level and places the objects |
 | `src/main.cpp` | The windows in the editor |

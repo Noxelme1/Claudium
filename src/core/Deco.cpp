@@ -722,13 +722,13 @@ struct Engine {
     // The second line inside of a side. (x,y) is its start, (ux,uy) the direction, (nx,ny) points outwards.
     void contour(float x, float y, float ux, float uy, float nx, float ny, float lo, float hi) {
         float l = hi - lo, h = contourWidth(), rot = -std::atan2(uy, ux) * 180 / 3.14159265f;
-        if (plan.contour == Contour::None || l < 10) return;
+        if (plan.contour == Contour::None || l < (plan.build == Build::None ? 10 : 16)) return;
         auto pieces = [&](float length, auto&& f) {
             int n = std::max(1, int(l / length + .5f));
             for (int i = 0; i < n; i++) { float a = lo + l / n * (i + .5f); f(x + ux * a, y + uy * a, l / n, i); }
         };
         switch (plan.contour) {
-            case Contour::Wire: pieces(MAX_W, [&](float px, float py, float w, int) { add({916, px - nx * h / 2, py - ny * h / 2, rot, w / 15, h / 15, Shade, Shade, 5, 6, ""}); }); break;
+            case Contour::Wire: pieces(MAX_W, [&](float px, float py, float w, int) { int slot = plan.build == Build::None ? Shade : Main; add({916, px - nx * h / 2, py - ny * h / 2, rot, w / 15, h / 15, slot, slot, 5, 6, ""}); }); break;
             case Contour::Dashes: pieces(24, [&](float px, float py, float w, int i) { add({916, px - nx * h, py - ny * h, rot, w * (i % 2 ? .25f : .7f) / 15, h * 1.6f / 15, i % 2 ? Accent : Shade, Shade, 5, 6, ""}); }); break;
             case Contour::Bricks: pieces(19, [&](float px, float py, float w, int i) {
                 add({916, px - nx * h / 2, py - ny * h / 2, rot, (w - 2.4f) / 15, h / 15, i % 2 ? Accent : Texture, Accent, 5, 6, ""});
@@ -855,7 +855,7 @@ struct Engine {
                     add({1011, r.x1 + ux * o + nx * reach / 2, r.y1 + uy * o + ny * reach / 2, std::atan2(nx, ny) * 180 / 3.14159265f, (hi - lo) / n / 30, reach / 30, slot, slot, z, zo, ""});
                 }
             };
-            if (plan.edge != 6) glow(16, -r.nx, -r.ny, r.ny > 0 ? Shade : Frame, 5, 3);
+            if (plan.edge != 6 && plan.build == Build::None) glow(16, -r.nx, -r.ny, r.ny > 0 ? Shade : Frame, 5, 3);
             if (plan.glow > 0) {
                 float reach_ = r.ny > 0 ? halo() * .8f : halo() / 2;
                 glow(reach_, r.nx, r.ny, aura(r.ny), -1, 2);
@@ -865,6 +865,7 @@ struct Engine {
                     if (!filled(int(std::floor(px / C)), int(std::floor(py / C))) && !hidden(px, py)) bend(x, y, r.nx, r.ny, right, std::min(reach_, 20.f), reach_, aura(r.ny), -1, 2);
                 }
             }
+            if (plan.build != Build::None) { auto p = pen(); drawBuildSide(p, plan.build, {(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2, r.ny, -r.nx, l - 8, 16}, true, false, false, w, plan.thrift); }
             if (plan.craft != Craft::None && l > 20) { auto p = pen(); drawCraftEdge(p, plan.craft, {(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2, r.ny, -r.nx, l - 8, 16}, capped(), plan.thrift); }
             // Material on top of it. The slope is as thick as it is high, less towards its foot.
             if (std::abs(r.ny) > .3f && plan.cap != Cap::None && l > 20) {
@@ -909,7 +910,7 @@ struct Engine {
             if (n == 1 && plan.glow > 0) shadows() ? corner(x * C, y * C, -sx, -sy, halo() / 2, sy < 0 ? halo() : halo() / 2, aura(-sy), -1, 2) : corner(x * C, y * C, -sx, -sy, halo() * .6f, sy < 0 ? halo() * .9f : halo() * .6f, aura(-sy), -1, 2);
             // Three solid quarters: the sum points away from the open one.
             if (n == 3 && solid.count(key(x + (sx < 0 ? -1 : 0), y + (sy < 0 ? -1 : 0))))
-                corner(x * C, y * C, sx, sy, 22, sy < 0 ? 45.f : 22.f, Shade, 5, 3);
+                if (plan.build == Build::None) corner(x * C, y * C, sx, sy, 22, sy < 0 ? 45.f : 22.f, Shade, 5, 3);
         }
     }
 
@@ -939,7 +940,8 @@ struct Engine {
             auto pattern = style[r.structure];
             // Light falls in from the top, the other sides only catch a little.
             float reach = std::min(r.thick * C, r.ny > 0 ? 45.f : 24.f);
-            if (r.ny >= 0) fade(r.x, r.y, r.len, r.ny > 0 ? reach : reach * .6f, -r.nx, -r.ny, Shade, 5, 3);
+            if (plan.build != Build::None) {}     // flat, the creator adds the light
+            else if (r.ny >= 0) fade(r.x, r.y, r.len, r.ny > 0 ? reach : reach * .6f, -r.nx, -r.ny, Shade, 5, 3);
             else fade(r.x, r.y, r.len, reach * .8f, -r.nx, -r.ny, plan.kit == Kit::None && plan.edge != 6 ? Frame : Shade, 5, 3);
             if (plan.glow > 0) fade(r.x, r.y, r.len, dim(r), r.nx, r.ny, aura(r.ny), -1, 2);
 
@@ -989,6 +991,7 @@ struct Engine {
                 if (r.nx && plan.contour != Contour::Thorns) { lo += cut; hi -= cut; }
                 contour(r.x - r.nx * d, r.y - r.ny * d, r.ny ? 1.f : 0.f, r.nx ? 1.f : 0.f, float(r.nx), float(r.ny), lo, hi);
             }
+            if (plan.build != Build::None) { auto p = pen(); drawBuildSide(p, plan.build, {r.x, r.y, r.ny ? float(r.ny) : 0, r.nx ? -float(r.nx) : 0, r.len, float(r.thick) * C}, false, r.ny && (r.ny > 0 ? r.a : r.b) == -1, r.ny && (r.ny > 0 ? r.b : r.a) == -1, w, plan.thrift); }
             if (plan.craft != Craft::None && r.len >= 12) { auto p = pen(); drawCraftEdge(p, plan.craft, {r.x, r.y, r.ny ? float(r.ny) : 0, r.nx ? -float(r.nx) : 0, r.len, float(r.thick) * C}, capped(), plan.thrift); }
             // The open frame behind the block. If it is filled, slanted stripes run across it.
             if (deepened(r.structure) && (r.nx > 0 || r.ny > 0)) {
@@ -1021,7 +1024,7 @@ struct Engine {
                     rect(r.x - r.nx * d + (r.ny ? p : 0), r.y - r.ny * d + (r.nx ? p : 0), r.ny ? 1.2f : band - w, r.ny ? band - w : 1.2f, Edge, 5, 6);
                 }
             // Thick shapes would be empty in the middle, so the outline repeats once more, fainter.
-            if (slim[r.structure] >= 5 && !hasInside && plan.texture == 0 && pattern <= Pattern::Truss) {
+            if (slim[r.structure] >= 5 && !hasInside && plan.build == Build::None && plan.texture == 0 && pattern <= Pattern::Truss) {
                 if (plan.kit == Kit::None && !sloped[r.structure]) line(30, 1.2f, Shade, 5);
                 if (plan.kit == Kit::None && !sloped[r.structure]) line(33.5f, .8f, Shade, 5);
             }
@@ -1085,7 +1088,7 @@ struct Engine {
 
     // Small blocks and narrow pillars get a motif of their own, the big patterns do not fit into them.
     void emblems() {
-        if (plan.texture > 0 || plan.kit != Kit::None || plan.craft != Craft::None) return;
+        if (plan.texture > 0 || plan.kit != Kit::None || plan.craft != Craft::None || plan.build != Build::None) return;
         for (size_t i = 0; i < bounds.size(); i++) {
             auto& b = bounds[i];
             int w = b.r - b.l, h = b.t - b.b;
@@ -1215,7 +1218,7 @@ struct Engine {
         };
         auto p = pen();
         leftovers();
-        if (plan.craft != Craft::None) {
+        if (plan.craft != Craft::None || plan.build != Build::None) {
             // Whole fields instead of tiles: as wide and high as the shape allows.
             std::unordered_set<size_t> used;
             auto open = [&](size_t i) { return around(tiles[i]).open; };
@@ -1236,8 +1239,10 @@ struct Engine {
                 int sides = 15;
                 for (int a = 0; a < w; a++) for (int b = 0; b < h; b++) { size_t j = size_t(get(a, b)); used.insert(j); }
                 for (int a = 0; a < w; a++) for (int b = 0; b < h; b++) { int o = open(at[tileKey(t.x + a * 30.f, t.y - b * 30.f)]); if (b == 0 && !(o & 1)) sides &= ~1; if (a == w - 1 && !(o & 2)) sides &= ~2; if (b == h - 1 && !(o & 4)) sides &= ~4; if (a == 0 && !(o & 8)) sides &= ~8; }
+                if (plan.build != Build::None) { drawBuildBox(p, plan.build, {t.x + (w - 1) * 15.f, t.y - (h - 1) * 15.f, w * 30.f, h * 30.f, sides}, plan.thrift); continue; }
                 drawCraftBox(p, plan.craft, {t.x + (w - 1) * 15.f, t.y - (h - 1) * 15.f, w * 30.f, h * 30.f, sides, sides & 1 && capped() ? 9.f : 0.f}, plan.thrift);
             }
+            if (plan.build != Build::None) return;
             // The light lies on the edges and gets lost inside.
             for (auto& r : runs) if (!r.ground) {
                 float d = std::min(r.thick * C * .7f, r.ny > 0 ? 54.f : 30.f), rot = r.ny > 0 ? 180.f : r.ny < 0 ? 0.f : r.nx > 0 ? 270.f : 90.f;
@@ -1795,7 +1800,57 @@ struct Engine {
     }
 
     // Floating blocks get something that carries them.
+    // Structure styles: what is on the far side of the player turns into something that stands, hangs or ends in the air.
+    void growths() {
+        if (!plan.growth || !cam) return;
+        auto p = pen();
+        for (auto& r : placeable) {
+            if (r.ground || !r.ny || !r.carry.empty() || r.len < 12) continue;
+            bool up = r.ny > 0;
+            float deep = 360;
+            // The player must not fly through it, not even at one end.
+            bool away = true;
+            for (float o : {-.48f, -.25f, 0.f, .25f, .48f}) {
+                float x = r.x + r.len * o, path = cam->at(cam->path, x);
+                away = away && (up ? path < r.y - 10 : path > r.y + 10) && !filled(int(std::floor(x / C)), int(std::floor(path / C)));     // inside of a block the way is only a guess
+                deep = std::min(deep, space(x, r.y, 0, r.ny));
+            }
+            // Spikes, orbs and pads on this side: somebody plays there.
+            for (auto b = std::lower_bound(busy.begin(), busy.end(), r.x - r.len / 2 - 10, [](auto o, float x) { return o->x < x; }); away && b != busy.end() && (*b)->x < r.x + r.len / 2 + 10; ++b)
+                away = !(((*b)->kind == Kind::Hazard || (*b)->kind == Kind::Interactive) && ((*b)->y - r.y) * r.ny > 0 && ((*b)->y - r.y) * r.ny < 50);
+            if (!away) continue;
+            bool stands = deep < 360;
+            float end = up ? cam->at(cam->high, r.x) + 40 : cam->at(cam->low, r.x) - 40, room = up ? end - r.y : r.y - end;
+            if (room < deep) { deep = room; stands = false; }
+            drawBuildGrowth(p, plan.build, r.x, r.y, {r.len, deep, stands, up}, plan.thrift);
+        }
+        // Where the level leaves the upper part of the screen empty, something hangs down from its edge. The same from
+        // below where the ground is out of sight.
+        if (plan.thrift > 1) return;
+        for (bool up : {false, true}) {
+            if (up && plan.build == Build::Chains) continue;      // chains only hang
+            auto own = Rng{p.rng.s + up};
+            for (float x = own.range(40, 160); x < in.length() + 200;) {
+                float w = own.next() < .3f ? own.range(50, 90) : own.range(110, 260), mid = x + w / 2;
+                float edge = up ? 1e6f : -1e6f, deep = up ? own.range(50, 110) : own.range(60, 150);
+                for (float o = 0; o <= 1; o += .125f) { float q = x + w * o; edge = up ? std::min(edge, cam->at(cam->low, q) - 4) : std::max(edge, cam->at(cam->high, q) + 4); }
+                bool ok = !up || edge > 20;
+                for (float o = -.1f; o <= 1.11f && ok; o += .1f) {
+                    float q = x + w * o, path = cam->at(cam->path, q);
+                    deep = std::min(deep, (up ? path - edge : edge - path) - 120);
+                    for (float v = 8; v < std::abs(edge - path) && ok; v += 15) { float y = edge + (up ? v : -v); ok = !filled(int(std::floor(q / C)), int(std::floor(y / C))) && !hidden(q, y); }
+                }
+                // It ends well before orbs, portals and spikes.
+                for (auto b = std::lower_bound(busy.begin(), busy.end(), x - 20, [](auto o, float v) { return o->x < v; }); b != busy.end() && (*b)->x < x + w + 20; ++b)
+                    if (float v = up ? (*b)->y - edge : edge - (*b)->y; v > -40) deep = std::min(deep, v - 50);
+                if (ok && deep > 30) drawBuildGrowth(p, plan.build, mid, edge, {w, deep, false, up}, plan.thrift);
+                x += w + own.range(70, 260);
+            }
+        }
+    }
+
     void supports() {
+        if (plan.build != Build::None) return growths();
         if (plan.support == Support::None) return;
         std::vector<std::pair<float, float>> placed;     // stairs have many short undersides, they share their columns
         for (auto& r : placeable) {

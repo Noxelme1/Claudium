@@ -85,6 +85,9 @@ inline constexpr std::array<char const*, 4> SUPPORT_NAMES { "none", "pillars", "
 // Styles with a picture, a drawing for the blocks and shapes in front that are made for them alone, see Craft.cpp.
 enum class Craft { None, Tide, Abyss, Cave, Dragon, Jungle, Eclipse, Lava, Ice, Storm, Relic, Space, City, Diorama, Furnace, Circuit, Gem, Midnight, Flat };
 
+// Structure styles: only the shape of the blocks and what carries them, see Build.cpp.
+enum class Build { None, Steps, Pillars, Girders, Rock, Chains, Angles, Chunks, Bricks, Arches, Wire, Pipes, Crystals, Drops, Hexes };
+
 struct Plan {
     std::string title, summary;
     int texture = 0;
@@ -99,6 +102,8 @@ struct Plan {
     bool solidSide = false;     // the frame is filled
     bool depth = false;         // real perspective while playing, see Stage.hpp
     Craft craft = Craft::None;
+    Build build = Build::None;
+    bool growth = true;         // structure styles: platforms grow into the space behind and below them
     Contour contour = Contour::None;
     bool orderly = false;       // everything sits on a regular, mirrored grid instead of being scattered
     float pulseBpm = 0;         // 0 = no pulse
@@ -198,8 +203,8 @@ Beat findBeat(std::vector<float> const& mono, float rate);
 
 // ---- built-in themes (the styles to pick from, also examples for Claude) ----
 std::vector<std::string> presetNames();
-enum class Category { Detailed, Famous, Nature, Places, Fantasy, Glow, Modern, Experimental, Classic };
-inline constexpr std::array<char const*, 9> CATEGORY_NAMES { "Detailed", "Famous", "Nature", "Places", "Fantasy", "Glow", "Modern", "3D", "Classic" };
+enum class Category { Detailed, Famous, Nature, Places, Fantasy, Glow, Modern, Experimental, Classic, Structure };
+inline constexpr std::array<char const*, 10> CATEGORY_NAMES { "Detailed", "Famous", "Nature", "Places", "Fantasy", "Glow", "Modern", "3D", "Classic", "Structure" };
 Category presetCategory(std::string const& name);
 Plan preset(std::string const& name, size_t theme = 0);
 

@@ -104,6 +104,10 @@ void drawCraftSpikes(Pen& pen, Craft craft, std::vector<SpikeSpot> const& row, i
 void drawCraftScene(Pen& pen, Craft craft, int thrift);
 void drawCraftLand(Pen& pen, Craft craft, int layer, int thrift);      // ground behind the level, 0 far away, 1 close
 void drawCraftFront(Pen& pen, Craft craft, std::function<float(float, float, bool)> const& room, int thrift);
+struct BuildSite { float len, deep; bool stands, up; };     // stands: there is something solid at the other end
+void drawBuildBox(Pen& pen, Build build, CraftBox const& box, int thrift);
+void drawBuildSide(Pen& pen, Build build, Surface const& s, bool slope, bool first, bool last, float line, int thrift);       // first, last: a corner sticks out at that end
+void drawBuildGrowth(Pen& pen, Build build, float x, float y, BuildSite const& site, int thrift);      // from the middle of a platform's free side
 void drawPattern(Pen& pen, Backdrop scene);     // the regular, built ones among them
 
 } // namespace deco
