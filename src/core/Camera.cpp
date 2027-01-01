@@ -148,6 +148,17 @@ Camera findCamera(Layout const& in) {
     for (auto& p : in.trail) if (p.x >= 0 && p.x < n * C) { auto& s = sum[int(p.x / C)]; s[0] += p.y; s[1]++; }
     for (int x = 0; x < n; x++) if (sum[x][1] > 0) { cam.path[x] = std::max(0.f, sum[x][0] / sum[x][1]); cam.known++; }
 
+    // The way is a guess. Where the player walks, both sides of a platform could be meant, whatever the guess says.
+    constexpr float ANY = 1e6f;
+    cam.roof.assign(n, -ANY); cam.floor.assign(n, ANY);
+    for (int x = 0; x < n; x++) {
+        auto& c = cols[x];
+        if (sum[x][1] > 0 || c.room >= 300) continue;                            // played, or flying
+        if (c.room > 0) { cam.roof[x] = c.base + c.room - 16; cam.floor[x] = c.base + 16; }     // ball and spider use both sides
+        else if (c.flipped) cam.floor[x] = -ANY;
+        else cam.roof[x] = ANY;
+    }
+
     // The camera of the game: locked to the room of a portal, or moving as soon as the player leaves the middle.
     auto& view = cam.view;
     view.resize(n);

@@ -37,7 +37,14 @@ namespace {
 constexpr int MARK_DECO = 7771;
 constexpr int MARK_HIDDEN = 7772;   // layout objects the mod has hidden: this plus the layer they had before
 constexpr int MARK_LAYERS = 1000;
+constexpr int MARK_BUILT = MARK_HIDDEN + MARK_LAYERS;   // the same for what a structure draws instead
+constexpr int MARK_BLOCK = 7769;    // blocks a structure has added, deco treats them like the layout
+constexpr int MARK_LINES = 7770;    // the rest of a structure, only the picture
 bool isMarked(GameObject* o) { return o->m_editorLayer2 >= MARK_HIDDEN && o->m_editorLayer2 < MARK_HIDDEN + MARK_LAYERS; }
+bool isBuilt(GameObject* o) { return o->m_editorLayer2 >= MARK_BUILT && o->m_editorLayer2 < MARK_BUILT + MARK_LAYERS; }
+bool isStructure(GameObject* o) { return o->m_editorLayer2 == MARK_BLOCK || o->m_editorLayer2 == MARK_LINES; }
+// Fills the open outlines of a structure so that deco knows where its blocks are. Nobody ever sees it.
+bool isGhost(GameObject* o) { return o->m_editorLayer2 == MARK_BLOCK && (o->m_objectID == 211 || o->m_objectID == 1747); }
 
 // More loose decoration than this is no layout any more, the level keeps its own look then.
 constexpr size_t MAX_DECOR = 2000;
@@ -101,7 +108,8 @@ std::string groupsOf(GameObject* o) {
 
 struct Scan { deco::Layout layout; std::vector<GameObject*> source; bool decorated = false; };
 
-Scan scan(LevelEditorLayer* lel) {
+// With plain set a structure the mod has built does not count.
+Scan scan(LevelEditorLayer* lel, bool plain = false) {
     Scan s;
     s.layout.startSpeed = int(lel->m_levelSettings->m_startSpeed);
     static constexpr float ROOM[] {0, 300, 240, 300, 300, 0, 270, 300};     // cube, ship, ball, ufo, wave, robot, spider, swing
@@ -110,11 +118,14 @@ Scan scan(LevelEditorLayer* lel) {
     for (auto& p : lel->m_playerPoints) s.layout.trail.push_back({p.x, p.y - GROUND});
     size_t decor = 0;
     for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) {
-        if (!o || o->m_editorLayer2 == MARK_DECO) continue;
-        auto kind = kindOf(o);
+        if (!o || o->m_editorLayer2 == MARK_DECO || o->m_editorLayer2 == MARK_LINES) continue;
+        bool block = o->m_editorLayer2 == MARK_BLOCK;
+        if (block && plain) continue;
+        // The spikes and saws of a structure count as such, even without a hitbox.
+        auto kind = !block ? kindOf(o) : o->m_objectType == GameObjectType::Hazard || o->m_objectType == GameObjectType::AnimatedHazard ? deco::Kind::Hazard : deco::Kind::Filler;
         if (kind == deco::Kind::Other) continue;
         // What the creator has hidden stays hidden and gets no deco. Speed portals still count for the timing of the beat.
-        if (o->m_isHide && !isMarked(o) && kind != deco::Kind::Speed) continue;
+        if (o->m_isHide && !block && !isMarked(o) && !isBuilt(o) && kind != deco::Kind::Speed) continue;
         auto r = o->getObjectRect();
         deco::LayoutObject l {kind, o->m_objectID, r.getMidX(), r.getMidY() - GROUND, r.size.width, r.size.height,
             o->getPositionX(), o->getPositionY() - GROUND, o->getRotation(), std::abs(o->getScaleY()), o->isFlipY(), o->isFlipX()};
@@ -123,12 +134,14 @@ Scan scan(LevelEditorLayer* lel) {
         l.oh = o->m_height * l.scale;
         // Some objects the editor does not list are blocks without a size. There is only the picture to work with.
         if ((kind == deco::Kind::Solid || kind == deco::Kind::Slope) && (l.w < 1 || l.h < 1)) l.kind = kind = o->m_baseColor ? deco::Kind::Decor : deco::Kind::Interactive;
-        l.ramp = kind == deco::Kind::Filler && !isFiller(o);
-        if (l.ramp && (l.w < 1 || l.h < 1)) l.kind = kind = deco::Kind::Decor;
-        if (kind == deco::Kind::Filler && !l.ramp) {
+        l.ramp = block ? o->m_objectID == 1747 || o->m_objectID == 289 || o->m_objectID == 315 : kind == deco::Kind::Filler && !isFiller(o);
+        if (l.ramp && !block && (l.w < 1 || l.h < 1)) l.kind = kind = deco::Kind::Decor;
+        if (kind == deco::Kind::Filler && (block || !l.ramp)) {
             // Without a hitbox its size is that of the picture.
             l.x = l.px; l.y = l.py;
             l.ow = 30 * l.scaleX; l.oh = 30 * l.scale;
+            if (o->m_objectID == 40 || o->m_objectID == 662) l.oh /= 2;         // slabs and small squares of a structure
+            if (o->m_objectID == 195 || o->m_objectID == 661) { l.ow /= 2; l.oh /= 2; }
             bool upright = int(std::round(l.rot / 90)) % 2 == 0;
             l.w = upright ? l.ow : l.oh; l.h = upright ? l.oh : l.ow;
         }
@@ -216,10 +229,10 @@ void setColors(LevelEditorLayer* lel, deco::Plan const& plan) {
         setColor(lel, {s_firstChannel + i, toCC(deco::slotColor(c, i)), deco::slotOpacity(plan, i), deco::slotBlending(i), 0, 0});
 }
 
-void hide(GameObject* o) {
-    if (isMarked(o)) return;
+void hide(GameObject* o, int mark = MARK_HIDDEN) {
+    if (isMarked(o) || isBuilt(o)) return;
     o->m_isHide = true;
-    o->m_editorLayer2 = short(MARK_HIDDEN + (o->m_editorLayer2 < MARK_LAYERS ? o->m_editorLayer2 : 0));
+    if (!isStructure(o)) o->m_editorLayer2 = short(mark + (o->m_editorLayer2 < MARK_LAYERS ? o->m_editorLayer2 : 0));
 }
 
 // The object once more in the colours of the design. It has no hitbox, the hidden original keeps that.
@@ -249,10 +262,38 @@ size_t removeObjects(LevelEditorLayer* lel) {
         if (!o) continue;
         if (o->m_editorLayer2 == MARK_DECO) gone.push_back(o);
         else if (isMarked(o)) { o->m_editorLayer2 -= MARK_HIDDEN; o->m_isHide = false; o->setVisible(true); }
+        else if (isStructure(o)) { o->m_isHide = isGhost(o); o->setVisible(!isGhost(o)); }
     }
     lel->m_editorUI->deselectAll();
     for (auto& o : gone) lel->removeObject(o, true);
     return gone.size();
+}
+
+int s_version = 0;      // counts how often a structure was built or removed
+
+size_t removeStructure(LevelEditorLayer* lel) {
+    std::vector<Ref<GameObject>> gone;
+    for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) {
+        if (!o) continue;
+        if (isStructure(o)) gone.push_back(o);
+        else if (isBuilt(o)) { o->m_editorLayer2 -= MARK_BUILT; o->m_isHide = false; o->setVisible(true); }
+    }
+    s_version++;
+    lel->m_editorUI->deselectAll();
+    for (auto& o : gone) lel->removeObject(o, true);
+    return gone.size();
+}
+
+// Deco draws the blocks of a structure itself.
+void hideStructure(LevelEditorLayer* lel) {
+    for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) if (o && isStructure(o)) o->m_isHide = true;
+}
+
+void resetColors(LevelEditorLayer* lel) {
+    if (s_original.level == lel->m_level) {
+        for (auto& c : s_original.list) setColor(lel, c);
+        s_original = {};
+    }
 }
 
 } // namespace
@@ -260,7 +301,7 @@ size_t removeObjects(LevelEditorLayer* lel) {
 void DecoLevelEditorLayer::findCovered() {
     auto& list = m_fields->covered;
     list.clear();
-    for (auto o : CCArrayExt<GameObject*>(m_objects)) if (o && isMarked(o) && o->m_isHide) list.push_back(o);
+    for (auto o : CCArrayExt<GameObject*>(m_objects)) if (o && o->m_isHide && (isMarked(o) || isBuilt(o) || isStructure(o))) list.push_back(o);
 }
 
 std::string editor::describe(LevelEditorLayer* lel) {
@@ -296,7 +337,8 @@ std::string editor::describe(LevelEditorLayer* lel) {
 Result<editor::Report> editor::apply(LevelEditorLayer* lel, deco::Plan const& wanted, uint32_t seed, std::optional<Range> only) {
     if (lel->m_playbackMode != PlaybackMode::Not) return Err("Stop the playtest first.");
     if (wanted.sections.empty()) return Err("The design has no colors.");
-    auto s = scan(lel);
+    bool build = wanted.build != deco::Build::None;
+    auto s = scan(lel, build);
     auto plan = wanted;
     float shift = 0;
     s.layout.camera = deco::findCamera(s.layout);       // needs the whole level
@@ -325,12 +367,26 @@ Result<editor::Report> editor::apply(LevelEditorLayer* lel, deco::Plan const& wa
     }
     if (s.layout.objects.empty()) return Err(only ? "Nothing here. Scroll to your layout." : "The level is empty. Build a layout first.");
 
+    size_t limit = Mod::get()->getSavedValue<bool>("no-limit") ? 10'000'000 : size_t(Mod::get()->getSettingValue<int64_t>("max-objects"));
     removeObjects(lel);
+    if (build) {
+        // Plain blocks in the colours the level has anyway.
+        removeStructure(lel);
+        resetColors(lel);
+        auto result = deco::decorate(s.layout, plan, seed, limit, 0);
+        if (result.objects.empty()) { refresh(lel); return Err("There are no blocks to build on."); }
+        std::vector<deco::Out> blocks, lines;
+        for (auto& o : result.objects) { o.x += shift; (o.zo == deco::NEW_BLOCK ? blocks : lines).push_back(o); }
+        auto placed = lel->createObjectsFromString(deco::toLevelString(blocks, 0, MARK_BLOCK) + deco::toLevelString(lines, 0, MARK_LINES), true, true);
+        if (placed) for (auto o : CCArrayExt<GameObject*>(placed)) if (o && isGhost(o)) o->m_isHide = true;
+        for (auto i : result.covered) hide(s.source[i], MARK_BUILT);
+        refresh(lel);
+        return Ok(Report{placed ? placed->count() : 0, result.truncated, s.decorated, played});
+    }
     std::vector<int> spare;
     int first = freeChannels(lel), group = freeGroups(lel, spare);
     if (!first || !group) return Err("No free color channels or groups left.");
 
-    size_t limit = Mod::get()->getSavedValue<bool>("no-limit") ? 10'000'000 : size_t(Mod::get()->getSettingValue<int64_t>("max-objects"));
     auto result = deco::decorate(s.layout, plan, seed, limit, first, group, spare);
     if (result.objects.empty() && result.painted.empty()) return Err("There was nothing to decorate.");
     for (auto& o : result.objects) o.x += shift;
@@ -347,24 +403,31 @@ Result<editor::Report> editor::apply(LevelEditorLayer* lel, deco::Plan const& wa
     for (auto& p : result.painted) text += repaint(lel, s.source[p.index], p, first);
     auto placed = lel->createObjectsFromString(text, true, true);
     for (auto i : result.covered) hide(s.source[i]);
+    hideStructure(lel);
     refresh(lel);
     return Ok(Report{placed ? placed->count() : 0, result.truncated, s.decorated, played});
 }
 
 void editor::recolor(LevelEditorLayer* lel, deco::Plan const& plan) {
-    if (!s_firstChannel || plan.sections.empty()) return;
+    if (!s_firstChannel || plan.sections.empty() || plan.build != deco::Build::None) return;
     setColors(lel, plan);
     lel->levelSettingsUpdated();
     lel->updateLevelColors();
 }
 
+editor::Made editor::made(LevelEditorLayer* lel) {
+    auto r = Made::Nothing;
+    for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) {
+        if (o && o->m_editorLayer2 == MARK_DECO) return Made::Deco;
+        if (o && isStructure(o)) r = Made::Structure;
+    }
+    return r;
+}
+
 size_t editor::remove(LevelEditorLayer* lel) {
     if (lel->m_playbackMode != PlaybackMode::Not) return 0;
-    auto n = removeObjects(lel);
-    if (s_original.level == lel->m_level) {
-        for (auto& c : s_original.list) setColor(lel, c);
-        s_original = {};
-    }
+    auto n = made(lel) == Made::Structure ? removeStructure(lel) : removeObjects(lel);
+    resetColors(lel);
     refresh(lel);
     return n;
 }
@@ -380,12 +443,15 @@ editor::Before editor::remember(LevelEditorLayer* lel) {
     for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) {
         if (!o) continue;
         if (isMarked(o)) b.hidden.push_back(o);
+        if (isBuilt(o)) b.built.push_back(o);
+        if (isStructure(o)) b.structure += std::string(o->getSaveString(lel)) + ";";
         if (o->m_editorLayer2 != MARK_DECO) continue;
         b.deco += std::string(o->getSaveString(lel)) + ";";
         addChannels(o, channels);
     }
     for (int c : channels) if (c > 0) b.colors.push_back(getColor(lel, c));
     b.original = s_original;
+    b.version = s_version;
     return b;
 }
 
@@ -395,8 +461,19 @@ void editor::restoreColors(LevelEditorLayer* lel, Before const& before) {
     refresh(lel);
 }
 
-void editor::restore(LevelEditorLayer* lel, Before const& before) {
+void editor::restoreStructure(LevelEditorLayer* lel, Before const& before) {
+    if (before.version == s_version) return;
     removeObjects(lel);
+    removeStructure(lel);
+    if (!before.structure.empty()) lel->createObjectsFromString(before.structure, true, true);
+    for (auto& o : before.built) hide(o, MARK_BUILT);
+    s_version = before.version;
+}
+
+void editor::restore(LevelEditorLayer* lel, Before const& before) {
+    restoreStructure(lel, before);
+    removeObjects(lel);
+    if (!before.deco.empty()) hideStructure(lel);
     if (!before.deco.empty()) lel->createObjectsFromString(before.deco, true, true);
     for (auto& o : before.hidden) hide(o);
     restoreColors(lel, before);
@@ -467,8 +544,9 @@ Result<editor::Stripped> editor::makeLayout(LevelEditorLayer* lel, bool showHidd
     std::unordered_set<int> channels;
     for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) {
         if (!o) continue;
+        if (isStructure(o)) { done.kept++; continue; }
         bool decoration = isDecoration(o);
-        if (o->m_isHide) {
+        if (o->m_isHide && !isBuilt(o)) {
             if (decoration || isTrigger(o)) { done.hidden += !isTrigger(o); continue; }
             if (showHidden) { o->m_isHide = false; o->setVisible(true); }
             else done.hidden++;

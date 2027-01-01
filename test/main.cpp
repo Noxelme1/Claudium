@@ -12,6 +12,7 @@ static Layout load(char const* path) {
     Layout l; std::ifstream f(path); std::string line;
     while (std::getline(f, line)) {
         std::istringstream in(line); LayoutObject o; int k, fx, fy;
+        if (line[0] == 't') { char t; float x, y; in >> t >> x >> y; l.trail.push_back({x, y}); continue; }      // the way of a playtest
         if (!(in >> k >> o.id >> o.x >> o.y >> o.w >> o.h >> o.px >> o.py >> o.rot >> o.scale >> fy >> fx)) continue;
         o.kind = Kind(k); o.flipY = fy; o.flipX = fx;
         in >> o.scaleX >> o.ow >> o.oh >> o.light >> o.layer;      // newer files only
@@ -23,14 +24,28 @@ static Layout load(char const* path) {
     return l;
 }
 static void write(std::string const& path, Plan const& p, Result r, Layout const* l = nullptr) {
+    for (auto& o : r.objects) for (auto c : {&o.slot, &o.detail}) if (*c >= OWN_CHANNEL) *c = *c == OWN_CHANNEL + 1010 ? Fill : Light;     // black and white
     if (l) for (auto& q : r.painted) { auto& o = l->objects[q.index]; float sx = o.scaleX > 0 ? o.scaleX : o.scale; r.objects.push_back({o.id, o.px, o.py, o.rot + (o.flipY ? 180 : 0), sx * (o.flipX != o.flipY ? -1 : 1), o.scale, q.main, q.detail, q.z ? q.z : std::max(1, o.layer), q.zo, ""}); }
     std::ofstream f(path);
     auto part = getenv("SECTION"); auto& c = p.sections[std::min(p.sections.size() - 1, size_t(part ? atoi(part) : 0))].colors;     // the pictures show the colours of one section
     f << c.bg.r << " " << c.bg.g << " " << c.bg.b << " " << c.ground.r << " " << c.ground.g << " " << c.ground.b << "\n";
-    for (int s = 0; s < CHANNEL_COUNT; s++) f << slotColor(c, s).r << " " << slotColor(c, s).g << " " << slotColor(c, s).b << " " << slotOpacity(p, s) << " " << slotBlending(s) << "\n";
+    for (int s = 0; s < CHANNEL_COUNT; s++) { if (p.build != Build::None) { int v = s == Light ? 255 : 0; f << v << " " << v << " " << v << " 1 0\n"; continue; } f << slotColor(c, s).r << " " << slotColor(c, s).g << " " << slotColor(c, s).b << " " << slotOpacity(p, s) << " " << slotBlending(s) << "\n"; }
     f << toLevelString(r.objects, 100, 777);
 }
 static std::vector<int> freeGroups() { std::vector<int> g; for (int i = 9000; i > 100; i--) g.push_back(i); return g; }
+// The layout with a structure, the way the editor hands it over to a deco style.
+static void build(Layout& l, std::string const& style) {
+    for (auto& o : decorate(l, preset(style), 7, 1000000, 100).objects) if (o.zo == NEW_BLOCK) {
+        bool up = int(std::round(o.rot / 90)) % 2 == 0;
+        LayoutObject q {Kind::Filler, o.id, o.x, o.y, 30 * (up ? o.sx : o.sy), 30 * (up ? o.sy : o.sx), o.x, o.y, o.rot, o.sy};
+        q.scaleX = o.sx; q.ow = 30 * o.sx; q.oh = 30 * o.sy; q.ramp = o.id == 1747 || o.id == 289 || o.id == 315; q.light = 0; q.layer = 1;
+        if (o.id == 40 || o.id == 662) q.h = q.oh = 15;
+        if (o.id == 195 || o.id == 661) q.w = q.ow = q.h = q.oh = 15;
+        if (o.id == 8 || o.id == 39 || o.id == 103 || o.id == 392) { q.kind = Kind::Hazard; q.w = 6; q.h = 9; }
+        if (o.id == 1735 || o.id == 1736) { q.kind = Kind::Hazard; q.w = q.h = o.id == 1735 ? 36 : 27; }
+        l.objects.push_back(q);
+    }
+}
 static Layout sample() {
     Layout l;
     auto block = [&](int cx, int cy, int w = 1, int h = 1) { for (int i = 0; i < w; i++) for (int j = 0; j < h; j++) l.objects.push_back({Kind::Solid, 1, (cx + i) * 30.f + 15, (cy + j) * 30.f + 15, 30, 30}); };
@@ -52,7 +67,7 @@ int main(int argc, char** argv) {
         auto b = findBeat(d, 22050); printf("%.2f BPM, start %.3f, clarity %.1f\n", b.bpm, b.start, b.clarity); return 0;
     }
     if (argc == 5) {    // out file, style, layout file, theme
-        auto l = load(argv[3]); auto p = preset(argv[2], size_t(atoi(argv[4]))); if (getenv("THRIFT")) p.thrift = atoi(getenv("THRIFT")); auto r = decorate(l, p, 7, getenv("LIMIT") ? size_t(atoi(getenv("LIMIT"))) : 1000000, 100, 1, freeGroups());
+        auto l = load(argv[3]); if (auto s = getenv("STRUCT")) build(l, s); auto p = preset(argv[2], size_t(atoi(argv[4]))); if (getenv("THRIFT")) p.thrift = atoi(getenv("THRIFT")); auto r = decorate(l, p, 7, getenv("LIMIT") ? size_t(atoi(getenv("LIMIT"))) : 1000000, 100, 1, freeGroups());
         size_t blocks = 0, drawn = 0;
         for (auto& o : l.objects) blocks += o.kind == Kind::Solid || o.kind == Kind::Slope;
         for (auto i : r.covered) drawn += l.objects[i].kind == Kind::Solid || l.objects[i].kind == Kind::Slope;
@@ -77,8 +92,8 @@ int main(int argc, char** argv) {
         size_t still = 0;
         for (size_t at = 0; (at = text.find(",372,1,", at)) != std::string::npos; at++) still++;
         if (still != r.objects.size()) { puts("pulses with the music"); return 1; }
-        if (r.covered.size() != solids && p.spikes) { printf("covered %zu of %zu\n", r.covered.size(), solids); return 1; }
-        if (decorate(l, p, 7, 50, 100).objects.size() != 50) { puts("limit ignored"); return 1; }
+        if (r.covered.size() != solids && p.spikes && p.build == Build::None) { printf("covered %zu of %zu\n", r.covered.size(), solids); return 1; }
+        if (p.build == Build::None ? decorate(l, p, 7, 50, 100).objects.size() != 50 : decorate(l, p, 7, 5, 100).objects.size() != 5) { puts("limit ignored"); return 1; }
         for (auto& o : r.objects) if (o.slot >= 0 && (std::abs(o.sx) < .01f || std::abs(o.sy) < .01f)) { printf("zero size object %d\n", o.id); return 1; }
         if (argc > 1) {
             write(std::string(argv[1]) + "/" + n + ".txt", p, r);
@@ -105,6 +120,15 @@ int main(int argc, char** argv) {
         int triggers = 0, grouped = 0;
         for (auto& o : r.objects) { triggers += o.id == 901; grouped += o.group != 0; }
         if (!triggers || !grouped || toLevelString(r.objects, 100, 777, 40).find(",57,41,") == std::string::npos) { puts("motion missing"); return 1; }
+    }
+    // A structure never stands on a platform somebody could walk on, unless a playtest went below it.
+    for (bool played : {false, true}) for (auto& n : presetNames()) if (presetCategory(n) == Category::Structure) {
+        Layout p; for (int i = 0; i < 8; i++) p.objects.push_back({Kind::Solid, 1, 615 + i * 30.f, 165, 30, 30});
+        for (int i = 0; i < 14; i++) p.objects.push_back({Kind::Solid, 1, 15 + i * 30.f, 15, 30, 30});
+        if (played) for (int x = 0; x < 1200; x += 5) p.trail.push_back({float(x), 45});
+        size_t added = 0;
+        for (auto& o : decorate(p, preset(n), 7, 20000, 100).objects) if (o.zo == NEW_BLOCK && o.x > 600 && o.x < 855) { added++; if (played ? std::abs(o.y - 45) < 45 : o.y > 165 && o.y < 315) { printf("%s stands in the way\n", n.c_str()); return 1; } }
+        if (played && !added) { printf("%s builds nothing\n", n.c_str()); return 1; }
     }
     // A hollow frame of blocks is one structure: its inside gets filled and has no outline of its own.
     {

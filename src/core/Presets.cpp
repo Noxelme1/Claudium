@@ -746,31 +746,11 @@ Plan diorama() {
     return p;
 }
 
-// Structure styles: one quiet material each. fill, sunken parts, lines, second lines, highlights, growth, its outline, background.
+// Structuring has no look of its own, the colours are those of a new level.
 template <Build B> Plan structure() {
-    struct Look { char const* title; float line; std::array<unsigned, 8> c; };
-    static constexpr Look LOOKS[] {
-        {"", 2, {}},
-        {"Steps",     2.2f, {0x1c2434, 0x2a3650, 0xffffff, 0x4c6088, 0x8ca8d8, 0x1e2a44, 0x5c78a8, 0x34507c}},
-        {"Pillars",   2.4f, {0x28222c, 0x3c3442, 0xfff4e4, 0x6c5e70, 0xb8a4a8, 0x34293c, 0x8c7488, 0x6a5470}},
-        {"Girders",   2.6f, {0x1c2628, 0x121a1c, 0xf0ffff, 0x527076, 0x94b8bc, 0x16282c, 0x5c9098, 0x2c5860}},
-        {"Rock",      2.4f, {0x24222a, 0x36333f, 0xf4f0ff, 0x4a4656, 0x8880a0, 0x2c2838, 0x544c68, 0x4c5678}},
-        {"Chains",    2.2f, {0x262222, 0x383030, 0xffeee0, 0x6a5650, 0xc09c84, 0x2c2424, 0x94786c, 0x5c4844}},
-        {"Angles",    2.8f, {0x1a2030, 0x2e3a58, 0xffffff, 0x50648c, 0x7c98d0, 0x24304c, 0x5c78b4, 0x3c5890}},
-        {"Chunks",    2.0f, {0x1e2a28, 0x2c403c, 0xf0fff8, 0x4c6c64, 0x88b8a8, 0x1e3430, 0x5c9484, 0x34645c}},
-        {"Masonry",   2.4f, {0x342824, 0x443430, 0xfff0e0, 0x1e1614, 0x8c7060, 0x4a342c, 0x6c4c3e, 0x7c6858}},
-        {"Arches",    2.4f, {0x2c2a24, 0x1a1814, 0xfffae8, 0x5e5846, 0xb0a47c, 0x343024, 0x94886a, 0x6c7460}},
-        {"Wireframe", 1.8f, {0x10141e, 0x181e2c, 0xffffff, 0x4c5c80, 0xa0b4e0, 0x38486c, 0x7c94c8, 0x283858}},
-        {"Pipes",     2.4f, {0x1a2428, 0x304448, 0xf0fcff, 0x4c6c74, 0x90b8c0, 0x243c44, 0x6c9ca8, 0x34606c}},
-        {"Crystals",  2.0f, {0x221e36, 0x322c50, 0xf8f4ff, 0x4a4274, 0x8c80c8, 0x342c5c, 0x6c60a8, 0x403c74}},
-        {"Drops",     2.4f, {0x1c2a34, 0x2c4454, 0xf0faff, 0x3c5c70, 0x88bcd8, 0x244458, 0x74acc8, 0x346884}},
-        {"Hexagons",  2.2f, {0x2a261c, 0x40382a, 0xfff8e0, 0x6c6044, 0xb8a064, 0x362e1e, 0x94804c, 0x605838}},
-    };
-    auto& l = LOOKS[int(B)]; auto& c = l.c;
-    Plan p; p.title = l.title; p.build = B; p.edgeWidth = l.line; p.glow = 0; p.textureOpacity = 1; p.background = false;
-    look(p, {Pattern::Plain}, 0, 1, Silhouette::None, {});
-    if (B == Build::Wire) p.contour = Contour::Wire;
-    p.sections = {{0, pal(c[7], c[5], {c[0], c[1], c[2], c[4], c[0], c[4], c[3], c[4], c[5], c[6], c[4], c[0]})}};
+    static constexpr char const* TITLES[] {"", "Blocks", "Pillars", "Steps", "Slopes", "Outline", "Arches", "Bricks", "Chains", "Saws", "Mixed"};
+    Plan p; p.title = TITLES[int(B)]; p.build = B; p.background = false;
+    p.sections = {{0, pal(0x287dff, 0x0066ff, {})}};
     return p;
 }
 
@@ -838,20 +818,6 @@ std::vector<Entry> const& entries() {
         {"jungle-classic", jungle, Support::Pillars, Category::Classic, SpikeForm::Bamboo, Gate::Fronds},
         {"eclipse-classic", eclipse, Support::Pillars, Category::Classic, SpikeForm::Eclipse, Gate::Corona},
         {"lava-classic", lava, Support::Chains, Category::Classic, SpikeForm::Flame, Gate::Vent},
-        {"build-steps", structure<Build::Steps>, Support::None, Category::Structure, SpikeForm::Steps, Gate::Auto},
-        {"build-pillars", structure<Build::Pillars>, Support::None, Category::Structure, SpikeForm::Obelisk, Gate::Auto},
-        {"build-girders", structure<Build::Girders>, Support::None, Category::Structure, SpikeForm::Frame, Gate::Auto},
-        {"build-rock", structure<Build::Rock>, Support::None, Category::Structure, SpikeForm::Rock, Gate::Auto},
-        {"build-chains", structure<Build::Chains>, Support::None, Category::Structure, SpikeForm::Lance, Gate::Auto},
-        {"build-angles", structure<Build::Angles>, Support::None, Category::Structure, SpikeForm::Blade, Gate::Auto},
-        {"build-chunks", structure<Build::Chunks>, Support::None, Category::Structure, SpikeForm::Tiles, Gate::Auto},
-        {"build-bricks", structure<Build::Bricks>, Support::None, Category::Structure, SpikeForm::Slats, Gate::Auto},
-        {"build-arches", structure<Build::Arches>, Support::None, Category::Structure, SpikeForm::Window, Gate::Auto},
-        {"build-wire", structure<Build::Wire>, Support::None, Category::Structure, SpikeForm::Nested, Gate::Auto},
-        {"build-pipes", structure<Build::Pipes>, Support::None, Category::Structure, SpikeForm::Drill, Gate::Auto},
-        {"build-crystals", structure<Build::Crystals>, Support::None, Category::Structure, SpikeForm::Facets, Gate::Auto},
-        {"build-drops", structure<Build::Drops>, Support::None, Category::Structure, SpikeForm::Fin, Gate::Auto},
-        {"build-hexes", structure<Build::Hexes>, Support::None, Category::Structure, SpikeForm::Duo, Gate::Auto},
         {"ice-classic", ice, Support::None, Category::Classic, SpikeForm::Shard, Gate::Crystal},
         {"storm-classic", storm, Support::Chains, Category::Classic, SpikeForm::Bolt, Gate::Bolts},
         {"relic-classic", relic, Support::Pillars, Category::Classic, SpikeForm::Obelisk, Gate::Rune},
@@ -861,6 +827,16 @@ std::vector<Entry> const& entries() {
         {"circuit-classic", circuit, Support::Truss, Category::Classic, SpikeForm::Trace, Gate::Chip},
         {"lowpoly-classic", lowpoly, Support::None, Category::Classic, SpikeForm::Facets, Gate::Facets},
         {"midnight-classic", slaughter, Support::Pillars, Category::Classic, SpikeForm::Blade, Gate::Shuriken},
+        {"build-blocks", structure<Build::Blocks>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-pillars", structure<Build::Pillars>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-steps", structure<Build::Steps>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-slopes", structure<Build::Slopes>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-outline", structure<Build::Outline>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-arches", structure<Build::Arches>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-bricks", structure<Build::Bricks>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-chains", structure<Build::Chains>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-saws", structure<Build::Saws>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
+        {"build-mixed", structure<Build::Mixed>, Support::None, Category::Structure, SpikeForm::Auto, Gate::Auto},
     };
     return e;
 }

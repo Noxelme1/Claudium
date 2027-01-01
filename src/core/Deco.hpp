@@ -85,8 +85,8 @@ inline constexpr std::array<char const*, 4> SUPPORT_NAMES { "none", "pillars", "
 // Styles with a picture, a drawing for the blocks and shapes in front that are made for them alone, see Craft.cpp.
 enum class Craft { None, Tide, Abyss, Cave, Dragon, Jungle, Eclipse, Lava, Ice, Storm, Relic, Space, City, Diorama, Furnace, Circuit, Gem, Midnight, Flat };
 
-// Structure styles: only the shape of the blocks and what carries them, see Build.cpp.
-enum class Build { None, Steps, Pillars, Girders, Rock, Chains, Angles, Chunks, Bricks, Arches, Wire, Pipes, Crystals, Drops, Hexes };
+// Structuring instead of decoration: plain blocks only, see Structure.cpp.
+enum class Build { None, Blocks, Pillars, Steps, Slopes, Outline, Arches, Bricks, Chains, Saws, Mixed };
 
 struct Plan {
     std::string title, summary;
@@ -103,7 +103,6 @@ struct Plan {
     bool depth = false;         // real perspective while playing, see Stage.hpp
     Craft craft = Craft::None;
     Build build = Build::None;
-    bool growth = true;         // structure styles: platforms grow into the space behind and below them
     Contour contour = Contour::None;
     bool orderly = false;       // everything sits on a regular, mirrored grid instead of being scattered
     float pulseBpm = 0;         // 0 = no pulse
@@ -149,6 +148,7 @@ struct Camera {
     std::vector<float> view;            // lower edge of the screen while the player is there
     std::vector<float> bottom;          // lower edge of the screen, averaged over the time a place is visible
     std::vector<float> low, high;       // all that is ever on screen there
+    std::vector<float> roof, floor;     // the player surely never walks on top of blocks higher than roof, or under blocks lower than floor
     float shift = 0;                    // of a part that was cut out of the level
     size_t known = 0;                   // columns that come from a playtest
     float at(std::vector<float> const& v, float x) const {
@@ -171,10 +171,12 @@ struct Layout {
 Camera findCamera(Layout const& layout);
 
 // ---- output ----
+inline constexpr int OWN_CHANNEL = 100000;
+constexpr int NEW_BLOCK = -5;           // z order of the blocks a structure adds to the layout, everything else in it is only the picture
 struct Out {
     int id = 0;
     float x = 0, y = 0, rot = 0, sx = 1, sy = 1;
-    int slot = -1, detail = -1;   // -1 = no colour (triggers)
+    int slot = -1, detail = -1;   // -1 = no colour (triggers), from OWN_CHANNEL on a channel of the game itself
     int z = 1, zo = 0;
     std::string extra;            // raw key,value pairs
     int group = 0;                // 1.. = one of the plan's own groups
@@ -195,6 +197,7 @@ inline RGB slotColor(Palette const& p, int slot) { return slot == SIGNAL ? RGB{2
 bool slotBlending(int slot);
 
 inline constexpr int GROUP_COUNT = 2;
+Result buildStructure(Layout const&, Plan const&, uint32_t seed, size_t maxObjects);     // what decorate does for a plan with build
 Result decorate(Layout const&, Plan const&, uint32_t seed, size_t maxObjects, int firstChannel, int firstGroup = 1, std::vector<int> const& groups = {});     // groups: free ones, only styles with real depth need them
 std::string toLevelString(std::vector<Out> const&, int firstChannel, int marker, int firstGroup = 1);
 

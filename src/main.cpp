@@ -48,11 +48,11 @@ constexpr std::array<Option, 8> OPTIONS {{
 bool enabled(size_t i) { return Mod::get()->getSavedValue<bool>(OPTIONS[i].key, OPTIONS[i].on); }
 
 deco::Plan withOptions(deco::Plan p) {
+    if (p.build != deco::Build::None) return p;     // a structure has no deco to switch off
     if (!enabled(0)) { p.background = false; p.frame = deco::Silhouette::None; }
     if (!enabled(1)) p.modules.clear();
-    if (!enabled(2)) { p.support = deco::Support::None; p.growth = false; }
+    if (!enabled(2)) p.support = deco::Support::None;
     p.fixtures = enabled(7);
-    if (p.build != deco::Build::None) return p;     // nothing moves in a structure
     p.motion = enabled(3);
     if (!enabled(4) && !p.sections.empty()) p.sections.resize(1);
     if (!enabled(5)) p.pulseBpm = 0;
@@ -80,6 +80,7 @@ bool decorate(deco::Plan plan) {
     if (r.truncated) s += ", limit reached";
     if (final.depth) s += ". Playtest to see the depth";
     if (r.played) s += ", along your playtest path";
+    if (final.build != deco::Build::None) s += r.played ? ". Any style goes on top of it" : ". Playtest the level first to get more";
     if (r.decorated) s += ". It has deco already, try Tools > Make layout";
     Notification::create(s, NotificationIcon::Success, 3)->show();
     s_session.plan = std::move(plan);
@@ -278,6 +279,7 @@ class PreviewBar : public Popup {
     CCSprite* m_star = nullptr;
     CCLabelBMFont* m_count = nullptr;
     std::vector<CCDrawNode*> m_chips;
+    std::vector<CCNode*> m_coloring;    // a structure has no colours
 
     static constexpr float W = 440, H = 84;
 
@@ -323,9 +325,10 @@ public:
             auto btn = CCMenuItemSpriteExtra::create(spr, this, cb);
             btn->setPosition({x, 60});
             m_menu->addChild(btn);
+            return btn;
         };
         button("Use", "GJ_button_01.png", 304, menu_selector(PreviewBar::onUse));
-        button("Colors", "GJ_button_02.png", 384, menu_selector(PreviewBar::onColors));
+        m_coloring.push_back(button("Colors", "GJ_button_02.png", 384, menu_selector(PreviewBar::onColors)));
 
         auto& themes = deco::themes();
         for (size_t i = 0; i < themes.size(); i++) {
@@ -336,6 +339,7 @@ public:
             btn->setTag(int(i));
             btn->setPosition({W / 2 + (float(i) - (themes.size() - 1) / 2.f) * 31, 24});
             m_menu->addChild(btn);
+            m_coloring.push_back(btn);
         }
         return true;
     }
@@ -360,6 +364,7 @@ public:
 private:
     bool refresh() {
         // The same seed each time, so that only the style changes.
+        editor::restoreStructure(LevelEditorLayer::get(), *m_before);
         auto res = editor::apply(LevelEditorLayer::get(), withOptions(currentPlan()), 7, m_range);
         if (!res) {
             Notification::create(res.unwrapErr(), NotificationIcon::Error, 3)->show();
@@ -373,7 +378,9 @@ private:
         auto& themes = deco::themes();
         auto s = deco::preset(s_session.preset).title;
         if (deco::presetCategory(s_session.preset) == deco::Category::Classic) s += " (Classic)";
-        if (s_session.theme) s += fmt::format(" - {}", themes[s_session.theme].name);
+        bool structure = deco::presetCategory(s_session.preset) == deco::Category::Structure;
+        for (auto n : m_coloring) n->setVisible(!structure);
+        if (s_session.theme && !structure) s += fmt::format(" - {}", themes[s_session.theme].name);
         m_name->setString(s.c_str());
         m_name->limitLabelWidth(142, .5f, .1f);
         auto names = styles();
@@ -425,6 +432,7 @@ private:
 
     void onUse(CCObject*) {
         auto lel = LevelEditorLayer::get();
+        editor::restoreStructure(lel, *m_before);
         editor::restoreColors(lel, *m_before);      // so that "Remove" brings back the real ones later
         if (!decorate(currentPlan())) return this->onClose(nullptr);
         m_before.reset();
@@ -716,7 +724,7 @@ private:
     }
     void onPage(CCObject* sender) { this->showPage((m_page + pages() + sender->getTag()) % pages()); }
 
-    // Styles that only work out the shape of the layout: blocks, spikes and what the platforms stand on or hang from.
+    // Styles that build shapes out of plain blocks onto the layout. Any deco style can go over them.
     void onStructure(CCObject*) { this->showTab(STRUCTURE_TAB); }
 
     void onTools(CCObject*) { if (auto p = make<ToolsPopup>()) p->show(); }
@@ -770,7 +778,11 @@ private:
     }
 
     void onRemove(CCObject*) {
-        createQuickPopup("Remove", "Remove everything <cy>Claudium</c> added? Your layout stays.", "No", "Yes", [self = Ref(this)](auto, bool yes) {
+        auto now = LevelEditorLayer::get();
+        auto text = now && editor::made(now) == editor::Made::Structure
+            ? "Remove the structure <cy>Claudium</c> added? Your layout stays."
+            : "Remove the decoration <cy>Claudium</c> added? Your layout and its structure stay.";
+        createQuickPopup("Remove", text, "No", "Yes", [self = Ref(this)](auto, bool yes) {
             auto lel = LevelEditorLayer::get();
             if (!yes || !lel) return;
             auto n = editor::remove(lel);

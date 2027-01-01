@@ -19,7 +19,7 @@ Claudium is a [Geode](https://geode-sdk.org) mod for Geometry Dash. It reads the
 ## What it does
 
 - **54 styles**, each with its own spikes and its own frames for orbs and portals. Eight of them are modelled on famous levels.
-- **14 structure styles** that only shape the layout: blocks, spikes, and what the platforms stand on or hang from.
+- **10 structure styles** that structure your layout with default objects: chains of blocks, pillars, steps, ramps, outlines, spikes and saws. Decorate it yourself, or put any style on top.
 - **A 3D style** (experimental). The walls and roofs of *Diorama 3D* shift with the camera while you play.
 - **Follows your level.** Touching blocks become one shape, slopes are filled, and scenery goes where the player's camera is.
 - **Preview first.** See a style on the part of the level you are looking at before anything is kept.
@@ -65,9 +65,9 @@ To update, replace the old file with the new one.
 | Button | What it does |
 | --- | --- |
 | **Shuffle** | Decorates again in the same style with a different arrangement |
-| **Structure** | Opens the styles that only shape the layout |
+| **Structure** | Opens the styles that structure your layout with default objects |
 | **Tools** | Switches, song tempo and *Make layout* |
-| **Remove** | Deletes everything Claudium added, your layout stays |
+| **Remove** | Deletes the decoration Claudium added. Press it again to delete the structure as well. Your layout stays |
 | **Gear** | Mod settings: object limit and the API key for *Own Idea* |
 
 ### Tools
@@ -106,9 +106,9 @@ The pictures are rendered with a preview tool from the real objects, so details 
 
 ![Nine Circles, Bloodbath, Sonic Wave, Tartarus, Deadlocked, The Nightmare, Windy Landscape, Fingerdash](docs/famous.png)
 
-**Structure** (14), only the shape of the layout without scenery. Good as a base for your own decoration
+**Structure** (10), default objects only, no decoration and no colors. New blocks look like the ones your layout is made of. They have no hitbox, spikes and saws included, and stay out of the way of the player. Playtest the level first: without a playtest Claudium leaves out every place you might need
 
-![Steps, Pillars, Girders, Rock, Chains, Angles, Chunks, Masonry, Arches, Wireframe, Pipes, Crystals, Drops, Hexagons](docs/structure.png)
+![Blocks, Pillars, Steps, Slopes, Outline, Arches, Bricks, Chains, Saws, Mixed](docs/structure.png)
 
 **3D** (experimental), the same spot from three camera positions
 
@@ -192,7 +192,7 @@ The result is `build/noxel.claudium.geode`. It only works on the system it was b
 | `src/core` | The decorator itself. It does not depend on Geode or the game |
 | `src/core/Presets.cpp`, `Famous.cpp` | The styles |
 | `src/core/Craft.cpp` | Scenery and block materials of the styles rebuilt in 1.5 |
-| `src/core/Build.cpp` | The structure styles |
+| `src/core/Structure.cpp` | The structure styles |
 | `src/core/Stage.cpp` | The 3D style |
 | `src/Editor.cpp` | Reads the level and places the objects |
 | `src/main.cpp` | The windows in the editor |
