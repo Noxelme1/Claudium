@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Deco.hpp"
+#include "core/Picture.hpp"
 #include <Geode/Geode.hpp>
 #include <optional>
 
@@ -18,6 +19,10 @@ namespace editor {
     Range visibleRange(LevelEditorLayer* lel);
     // Deletes all decoration of a finished level. A copy of the level is saved first.
     geode::Result<Stripped> makeLayout(LevelEditorLayer* lel, bool showHidden);
+
+    // Puts a picture or an animation into the middle of the screen, height in units, and selects it. Returns the number of objects.
+    geode::Result<size_t> placePicture(LevelEditorLayer* lel, deco::Mosaic const& picture, float height, float seconds, bool loop);
+    size_t removePictures(LevelEditorLayer* lel);                   // all of them
 
     // Everything a preview replaces.
     struct Color { int channel; cocos2d::ccColor3B color; float opacity; bool blending; int copy, player; };

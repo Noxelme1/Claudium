@@ -21,6 +21,7 @@ Claudium is a [Geode](https://geode-sdk.org) mod for Geometry Dash. It reads the
 - **54 styles**, each with its own spikes and its own frames for orbs and portals. Eight of them are modelled on famous levels.
 - **10 structure styles** that structure your layout with default objects: chains of blocks, pillars, steps, ramps, outlines, spikes and saws. Decorate it yourself, or put any style on top.
 - **A 3D style** (experimental). The walls and roofs of *Diorama 3D* shift with the camera while you play.
+- **Pictures** (experimental). Choose an image and Claudium rebuilds it from soft dots, each one moved, stretched, turned and colored until all of them together look like the image, not from a grid of little squares. Choose several and they become an animation.
 - **Follows your level.** Touching blocks become one shape, slopes are filled, and scenery goes where the player's camera is.
 - **Preview first.** See a style on the part of the level you are looking at before anything is kept.
 - **12 color themes** for every style, or five colors of your own.
@@ -66,7 +67,7 @@ To update, replace the old file with the new one.
 | --- | --- |
 | **Shuffle** | Decorates again in the same style with a different arrangement |
 | **Structure** | Opens the styles that structure your layout with default objects |
-| **Tools** | Switches, song tempo and *Make layout* |
+| **Tools** | Switches, song tempo, *Make layout* and *Picture* |
 | **Remove** | Deletes the decoration Claudium added. Press it again to delete the structure as well. Your layout stays |
 | **Gear** | Mod settings: object limit and the API key for *Own Idea* |
 
@@ -86,6 +87,21 @@ To update, replace the old file with the new one.
 **Detect** finds the tempo of the song. You can also type the BPM yourself.
 
 **Make layout** turns a finished level into a layout. Everything with a hitbox, hidden objects and gameplay triggers stay, decoration is deleted. A copy named *"… Backup"* is saved to your created levels first.
+
+### Pictures (experimental)
+
+![A picture on the left and the same picture made of 2704 objects on the right](docs/picture.png)
+
+1. Press **Tools → Picture** and choose a PNG, JPG or WebP. Transparent parts stay empty. Choose several for an animation.
+2. Set how many objects it may use. Simple pictures use fewer on their own.
+3. Tap the spots that matter most, like a face. They get more of the objects.
+4. Press **Place**. The picture appears in the middle of the screen, behind your level, and is selected so you can move it. **Remove** in the same window deletes all pictures of the level.
+
+The objects have no hitbox and share five color channels. Styles leave them alone, *Make layout* deletes them like other decoration.
+
+**Animations** play the pictures in the order of their file names, once or in a loop, for as long as you set for each. The object limit is for all pictures together, and what stays the same in all of them, like a background, is only built once. Claudium places the triggers too: in the editor all pictures lie on top of each other, so playtest the level to see it move. Leave the toggle triggers in front of the start of the level where they are, they hide the pictures that are not on yet. An animation takes longer to calculate than a single picture.
+
+They are ordinary objects, but many of them in one spot can lag, and players have reported failed uploads of levels with thousands of objects. Start with 3000 or fewer. Only use pictures you are allowed to share.
 
 ### Own Idea (optional)
 
@@ -194,6 +210,7 @@ The result is `build/noxel.claudium.geode`. It only works on the system it was b
 | `src/core/Craft.cpp` | Scenery and block materials of the styles rebuilt in 1.5 |
 | `src/core/Structure.cpp` | The structure styles |
 | `src/core/Stage.cpp` | The 3D style |
+| `src/core/Picture.cpp` | Turns pictures into objects |
 | `src/Editor.cpp` | Reads the level and places the objects |
 | `src/main.cpp` | The windows in the editor |
 | `src/Claude.cpp` | *Own Idea* |

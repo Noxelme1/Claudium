@@ -1,5 +1,6 @@
 #include "Claude.hpp"
 #include "Editor.hpp"
+#include "ImageFile.hpp"
 #include "Song.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
@@ -8,7 +9,9 @@
 #include <Geode/ui/LoadingSpinner.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/async.hpp>
+#include <atomic>
 #include <random>
+#include <thread>
 
 using namespace geode::prelude;
 
@@ -488,6 +491,288 @@ private:
     }
 };
 
+// Rebuilds a picture with objects, or several as an animation. What was chosen last stays until the game is closed.
+struct PictureChoice {
+    std::vector<deco::Picture> source;
+    deco::Mosaic result;
+    std::vector<deco::Focus> focus;     // spots that get more detail
+    size_t count = 2;
+    int blocks = 10;                    // height in the level
+    size_t speed = 3;
+    bool loop = true;
+} s_picture;
+
+class PicturePopup : public Popup {
+    // The work happens in a thread of its own, which only ever touches this.
+    struct Job { std::atomic<bool> stop = false, done = false; std::atomic<float> progress = 0; deco::Mosaic result; std::vector<deco::Picture> preview; };
+    std::shared_ptr<Job> m_job;
+    async::TaskHolder<utils::file::PickManyResult> m_pick;
+    CCSprite* m_view = nullptr;
+    CCDrawNode* m_spots = nullptr;
+    CCLabelBMFont *m_note = nullptr, *m_count = nullptr, *m_height = nullptr;
+    CCNode *m_place = nullptr, *m_clear = nullptr;
+    std::vector<CCNode*> m_motion;      // only for animations
+    std::vector<Ref<CCTexture2D>> m_frames;
+    CCLabelBMFont* m_speed = nullptr;
+    float m_time = 0;
+    size_t m_shown = 0;
+
+    static constexpr float W = 430, H = 262, VIEW_W = 272, VIEW_H = 168;
+    static constexpr std::array<int, 8> COUNTS {1000, 2000, 3000, 4000, 6000, 8000, 12000, 20000};
+    static constexpr std::array<float, 9> SPEEDS {.05f, .1f, .15f, .2f, .3f, .5f, 1, 2, 4};     // seconds per picture
+    static constexpr size_t MOST = 60;
+    static constexpr CCPoint VIEW {14 + VIEW_W / 2, 58 + VIEW_H / 2};
+
+public:
+    bool init() override {
+        if (!Popup::init(W, H)) return false;
+        fit(this, m_mainLayer);
+        this->setTitle("Picture (experimental)", "goldFont.fnt", .65f, 16);
+        auto back = CCScale9Sprite::create("square02b_001.png");
+        back->setScale(.5f);
+        back->setContentSize({VIEW_W * 2 + 8, VIEW_H * 2 + 8});
+        back->setColor({0, 0, 0});
+        back->setOpacity(75);
+        back->setPosition(VIEW);
+        m_mainLayer->addChild(back);
+        m_view = CCSprite::create();
+        m_view->setPosition(VIEW);
+        m_mainLayer->addChild(m_view);
+        m_spots = CCDrawNode::create();
+        m_mainLayer->addChild(m_spots);
+
+        auto menu = CCMenu::create();
+        menu->setPosition({0, 0});
+        m_mainLayer->addChild(menu);
+        auto button = [&](char const* label, char const* bg, float x, float y, float scale, SEL_MenuHandler cb) {
+            auto spr = ButtonSprite::create(label, "goldFont.fnt", bg, .8f);
+            spr->setScale(scale);
+            auto btn = CCMenuItemSpriteExtra::create(spr, this, cb);
+            btn->setPosition({x, y});
+            menu->addChild(btn);
+            return btn;
+        };
+        float const x = (14 + VIEW_W + W) / 2;
+        button("Choose", "GJ_button_02.png", x, 218, .7f, menu_selector(PicturePopup::onChoose));
+        auto text = [&](char const* s, char const* font, float scale, float y) {
+            auto label = CCLabelBMFont::create(s, font);
+            label->setScale(scale);
+            label->setPosition({x, y});
+            m_mainLayer->addChild(label);
+            return label;
+        };
+        auto row = [&](char const* name, float y, SEL_MenuHandler cb) {
+            text(name, "goldFont.fnt", .42f, y + 19);
+            for (int side : {-1, 1}) {
+                auto spr = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
+                spr->setScale(MOBILE ? .42f : .32f);
+                spr->setFlipX(side < 0);
+                auto btn = CCMenuItemSpriteExtra::create(spr, this, cb);
+                btn->setTag(side);
+                btn->setPosition({x + side * 52.f, y});
+                menu->addChild(btn);
+            }
+            return text("", "bigFont.fnt", .4f, y);
+        };
+        m_count = row("Max. objects", 172, menu_selector(PicturePopup::onCount));
+        m_height = row("Height", 132, menu_selector(PicturePopup::onHeight));
+        size_t const labels = m_mainLayer->getChildrenCount(), arrows = menu->getChildrenCount();
+        m_speed = row("Each picture", 92, menu_selector(PicturePopup::onSpeed));
+        auto loop = CCMenuItemToggler::createWithStandardSprites(this, menu_selector(PicturePopup::onLoop), .45f);
+        loop->setPosition({x - 26, 64});
+        loop->toggle(s_picture.loop);
+        menu->addChild(loop);
+        auto name = text("Loop", "bigFont.fnt", .35f, 64);
+        name->setPositionX(x + 10);
+        for (size_t i = labels; i < m_mainLayer->getChildrenCount(); i++) m_motion.push_back(static_cast<CCNode*>(m_mainLayer->getChildren()->objectAtIndex(unsigned(i))));
+        for (size_t i = arrows; i < menu->getChildrenCount(); i++) m_motion.push_back(static_cast<CCNode*>(menu->getChildren()->objectAtIndex(unsigned(i))));
+        m_clear = button("Clear spots", "GJ_button_05.png", x, 24, .5f, menu_selector(PicturePopup::onClear));
+        m_place = button("Place", "GJ_button_01.png", W / 2 - 50, 24, .75f, menu_selector(PicturePopup::onPlace));
+        button("Remove", "GJ_button_06.png", W / 2 + 50, 24, .75f, menu_selector(PicturePopup::onRemove));
+        m_note = CCLabelBMFont::create("", "chatFont.fnt");
+        m_note->setPosition({VIEW.x, 47});
+        m_mainLayer->addChild(m_note);
+
+        this->showNumbers();
+        if (s_picture.source.empty()) this->note("Choose a PNG, JPG or WebP, or several for an animation.");
+        else if (s_picture.result.w) { this->display(draw(s_picture.result)); this->noteResult(); }
+        else this->build();
+        this->scheduleUpdate();
+        return true;
+    }
+
+    ~PicturePopup() override { if (m_job) m_job->stop = true; }
+
+    void update(float dt) override {
+        if (m_frames.size() > 1 && (m_time += dt) >= SPEEDS[s_picture.speed]) { m_time = 0; this->turn((m_shown + 1) % m_frames.size()); }
+        if (!m_job) return;
+        if (!m_job->done) return this->note(fmt::format("Working... {}%", int(m_job->progress * 100)));
+        auto job = std::exchange(m_job, nullptr);
+        s_picture.result = std::move(job->result);
+        m_place->setVisible(s_picture.result.w > 0);
+        if (!s_picture.result.w) return this->note("This picture could not be used.");
+        this->display(job->preview);
+        this->noteResult();
+    }
+
+    // A tap on the picture marks a spot that matters, like a face.
+    bool ccTouchBegan(CCTouch* touch, CCEvent* event) override {
+        auto size = m_view->getContentSize();
+        auto at = m_view->convertToNodeSpace(touch->getLocation());
+        if (!s_picture.source.empty() && size.width > 0 && at.x >= 0 && at.y >= 0 && at.x <= size.width && at.y <= size.height) {
+            if (s_picture.focus.size() >= 8) s_picture.focus.erase(s_picture.focus.begin());
+            s_picture.focus.push_back({at.x / size.width, 1 - at.y / size.height});
+            this->build();
+            return true;
+        }
+        return Popup::ccTouchBegan(touch, event);
+    }
+
+private:
+    void note(std::string const& s) {
+        m_note->setString(s.c_str());
+        m_note->limitLabelWidth(VIEW_W, .55f, .1f);
+    }
+    void noteResult() {
+        size_t n = s_picture.result.shapes.size();
+        if (size_t t = s_picture.result.frames; t > 1) return this->note(fmt::format("{} pictures, {} objects. Playtest the level to see it move.", t, n + deco::triggerCount(int(t))));
+        this->note(n > 5000 ? fmt::format("{} objects. So many in one place can lag or fail to upload.", n) : fmt::format("{} objects. Tap what matters most to sharpen it, like a face.", n));
+    }
+
+    void showNumbers() {
+        m_count->setString(fmt::format("{}", COUNTS[s_picture.count]).c_str());
+        m_height->setString(fmt::format("{} blocks", s_picture.blocks).c_str());
+        m_height->limitLabelWidth(78, .4f, .1f);
+        m_place->setVisible(s_picture.result.w > 0);
+        m_clear->setVisible(!s_picture.focus.empty());
+        for (auto n : m_motion) n->setVisible(s_picture.source.size() > 1);
+        m_speed->setString(fmt::format("{:g} s", SPEEDS[s_picture.speed]).c_str());
+    }
+
+    static std::vector<deco::Picture> draw(deco::Mosaic const& m) {
+        std::vector<deco::Picture> out;
+        for (int f = 0; f < m.frames; f++) out.push_back(deco::drawMosaic(m, m.frames > 1 ? 480 : 720, f));
+        return out;
+    }
+
+    void display(std::vector<deco::Picture> const& list) {
+        m_frames.clear();
+        for (auto& p : list) {
+            auto texture = new CCTexture2D();
+            texture->autorelease();
+            if (!texture->initWithData(p.rgba.data(), kCCTexture2DPixelFormat_RGBA8888, p.w, p.h, CCSize{float(p.w), float(p.h)})) continue;
+            texture->setAntiAliasTexParameters();
+            m_frames.push_back(texture);
+        }
+        m_time = 0;
+        if (!m_frames.empty()) this->turn(0);
+    }
+
+    void turn(size_t frame) {
+        m_shown = frame;
+        m_view->setTexture(m_frames[frame]);
+        auto size = m_frames[frame]->getContentSize();
+        m_view->setTextureRect({0, 0, size.width, size.height});
+        m_view->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
+        float scale = std::min(VIEW_W / size.width, VIEW_H / size.height);
+        m_view->setScale(scale);
+        m_spots->clear();
+        for (auto& f : s_picture.focus) m_spots->drawCircle(VIEW + CCPoint{(f.x - .5f) * size.width * scale, (.5f - f.y) * size.height * scale}, 5, {0, 0, 0, 0}, 1, YELLOW, 24);
+    }
+
+    // Starts over with the current choice. What is still running is dropped.
+    void build() {
+        if (m_job) m_job->stop = true;
+        s_picture.result = {};
+        this->showNumbers();
+        if (s_picture.source.empty()) return;
+        std::vector<deco::Picture> shown;
+        for (auto& p : s_picture.source) shown.push_back(deco::shrink(p, s_picture.source.size() > 1 ? 480 : 960));
+        this->display(shown);
+        m_job = std::make_shared<Job>();
+        std::thread([job = m_job, source = s_picture.source, focus = s_picture.focus, count = size_t(COUNTS[s_picture.count])] {
+            auto m = deco::buildMosaic(source, count - deco::triggerCount(int(source.size())), focus, [&](float f) { job->progress = f; return !job->stop; });
+            if (!job->stop) { job->preview = draw(m); job->result = std::move(m); }
+            job->done = true;
+        }).detach();
+    }
+
+    void onChoose(CCObject*) {
+        utils::file::FilePickOptions options;
+        options.filters.push_back({"Pictures", {"*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp"}});
+        m_pick.spawn(utils::file::pickMany(std::move(options)), [this](utils::file::PickManyResult res) {
+            if (!res) return this->note(res.unwrapErr());
+            auto paths = std::move(res).unwrap();
+            if (paths.empty()) return;
+            if (paths.size() > MOST) return this->note(fmt::format("Choose {} pictures at most.", MOST));
+            // Played in the order of their names, 2 comes before 10.
+            auto name = [](auto const& path) { auto s = path.string(); return s.substr(s.find_last_of("/\\") + 1); };
+            auto before = [&](auto const& p, auto const& q) {
+                auto a = name(p), b = name(q);
+                size_t i = 0, j = 0;
+                auto digit = [](char c) { return c >= '0' && c <= '9'; };
+                while (i < a.size() && j < b.size()) {
+                    if (digit(a[i]) && digit(b[j])) {
+                        while (i < a.size() && a[i] == '0') i++;
+                        while (j < b.size() && b[j] == '0') j++;
+                        size_t m = i, n = j;
+                        while (m < a.size() && digit(a[m])) m++;
+                        while (n < b.size() && digit(b[n])) n++;
+                        if (m - i != n - j) return m - i < n - j;
+                        if (int c = a.compare(i, m - i, b, j, n - j)) return c < 0;
+                        i = m; j = n;
+                    } else if (a[i] != b[j]) return static_cast<unsigned char>(a[i]) < static_cast<unsigned char>(b[j]);
+                    else i++, j++;
+                }
+                return a.size() - i < b.size() - j;
+            };
+            std::sort(paths.begin(), paths.end(), before);
+            std::vector<deco::Picture> list;
+            for (auto& path : paths) {
+                auto data = utils::file::readBinary(path);
+                if (!data) return this->note("A file could not be read.");
+                auto p = readPicture(data.unwrap());
+                if (p.w < 2 || p.h < 2) return this->note(fmt::format("The game can't read {}.", name(path)));
+                list.push_back(deco::shrink(p, paths.size() > 1 ? 960 : 1600));
+            }
+            s_picture.source = std::move(list);
+            s_picture.focus.clear();
+            this->build();
+        });
+    }
+
+    void onCount(CCObject* sender) {
+        s_picture.count = size_t(std::clamp(int(s_picture.count) + sender->getTag(), 0, int(COUNTS.size()) - 1));
+        this->build();
+    }
+    void onHeight(CCObject* sender) {
+        s_picture.blocks = std::clamp(s_picture.blocks + sender->getTag() * (s_picture.blocks + sender->getTag() > 20 ? 5 : 1), 3, 60);
+        this->showNumbers();
+    }
+    void onSpeed(CCObject* sender) {
+        s_picture.speed = size_t(std::clamp(int(s_picture.speed) + sender->getTag(), 0, int(SPEEDS.size()) - 1));
+        this->showNumbers();
+    }
+    void onLoop(CCObject* sender) { s_picture.loop = !static_cast<CCMenuItemToggler*>(sender)->isToggled(); }
+    void onClear(CCObject*) { s_picture.focus.clear(); this->build(); }
+
+    void onPlace(CCObject*) {
+        auto lel = LevelEditorLayer::get();
+        if (!lel || !s_picture.result.w) return;
+        auto res = editor::placePicture(lel, s_picture.result, s_picture.blocks * 30.f, SPEEDS[s_picture.speed], s_picture.loop);
+        if (!res) return Notification::create(res.unwrapErr(), NotificationIcon::Error, 3)->show();
+        Notification::create(fmt::format("Picture: {} objects, selected so you can move it", res.unwrap()), NotificationIcon::Success, 3)->show();
+        this->onClose(nullptr);
+    }
+
+    void onRemove(CCObject*) {
+        createQuickPopup("Remove", "Delete <cy>all pictures</c> Claudium placed in this level?", "No", "Yes", [](auto, bool yes) {
+            auto lel = LevelEditorLayer::get();
+            if (yes && lel) Notification::create(fmt::format("{} objects removed", editor::removePictures(lel)), NotificationIcon::Success)->show();
+        });
+    }
+};
+
 // Switches for the parts of a decoration, and the tempo for the pulse.
 class ToolsPopup : public Popup {
     TextInput* m_bpm = nullptr;
@@ -538,8 +823,13 @@ public:
         auto strip = ButtonSprite::create("Make layout", "goldFont.fnt", "GJ_button_04.png", .8f);
         strip->setScale(.65f);
         auto layout = CCMenuItemSpriteExtra::create(strip, this, menu_selector(ToolsPopup::onLayout));
-        layout->setPosition({W / 2, 52});
+        layout->setPosition({98, 52});
         menu->addChild(layout);
+        auto paint = ButtonSprite::create("Picture", "goldFont.fnt", "GJ_button_04.png", .8f);
+        paint->setScale(.65f);
+        auto picture = CCMenuItemSpriteExtra::create(paint, this, menu_selector(ToolsPopup::onPicture));
+        picture->setPosition({226, 52});
+        menu->addChild(picture);
         m_note = CCLabelBMFont::create("", "chatFont.fnt");
         m_note->setPosition({W / 2, 22});
         m_mainLayer->addChild(m_note);
@@ -559,6 +849,14 @@ private:
     }
 
     void onLayout(CCObject*) { if (auto p = make<LayoutPopup>()) p->show(); }
+
+    void onPicture(CCObject*) {
+        // The other windows would only be in the way of the picture.
+        Ref<ToolsPopup> keep = this;
+        this->onClose(nullptr);
+        if (auto main = typeinfo_cast<FLAlertLayer*>(CCScene::get()->getChildByID("main-window"_spr))) main->keyBackClicked();
+        if (auto p = make<PicturePopup>()) p->show();
+    }
 
     void onDetect(CCObject*) {
         auto beat = song::listen(LevelEditorLayer::get());
@@ -590,6 +888,7 @@ public:
         if (s_session.level != lel->m_level) s_session = {lel->m_level};
 
         this->setTitle("Claudium");
+        this->setID("main-window"_spr);
         auto logo = CCSprite::create("button.png"_spr);
         logo->setScale(24 / logo->getContentHeight());
         m_mainLayer->addChildAtPosition(logo, Anchor::Top, {-72, -17});

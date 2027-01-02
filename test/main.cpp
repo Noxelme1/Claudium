@@ -1,5 +1,6 @@
 // Decorates a sample layout and checks the rules that matter in the game.
 #include "../src/core/Deco.hpp"
+#include "../src/core/Picture.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -194,5 +195,43 @@ int main(int argc, char** argv) {
         if (filledAt(v, 420, 285)) { puts("orb buried"); return 1; }
     }
     if (!decorate({}, preset("cave"), 1, 100, 100).objects.empty()) { puts("empty level"); return 1; }
+    // Pictures: close to the original, no gaps, within the limit, transparent parts stay empty.
+    {
+        Picture p {400, 240, {}};
+        for (int y = 0; y < p.h; y++) for (int x = 0; x < p.w; x++) {
+            bool in = std::hypot(x - 200, y - 120) < 70;
+            for (int v : {in ? 240 : x / 2, in ? 60 + y / 2 : 90, in ? 40 : 200 - y / 2, 255}) p.rgba.push_back(uint8_t(v));
+        }
+        auto off = [&](Picture const& q) { double d = 0; for (size_t i = 0; i < p.rgba.size(); i++) if (i % 4 < 3 && p.rgba[i / 4 * 4 + 3]) d += std::pow(p.rgba[i] - q.rgba[i], 2); return std::sqrt(d / (p.w * p.h * 3)); };
+        for (bool clear : {false, true}) {
+            if (clear) for (size_t i = 0; i < p.rgba.size(); i += 4) if (std::hypot(float(i / 4 % p.w) - 200, float(i / 4 / p.w) - 120) >= 70) p.rgba[i + 3] = 0;
+            for (size_t limit : {1, 50, 600}) {
+                auto m = buildMosaic({&p, 1}, limit); auto q = drawMosaic(m, p.w); auto s = mosaicString(m, 500, 300, 240, {3, 4, 5, 6, 7}, -5, 7768);
+                if (limit > 1 && m.shapes.size() > limit) { printf("picture: %zu objects instead of %zu\n", m.shapes.size(), limit); return 1; }
+                if (size_t(std::count(s.begin(), s.end(), ';')) != m.shapes.size() || s.find("nan") != s.npos || s.find("inf") != s.npos) { puts("picture: broken level string"); return 1; }
+                if (s.find("1,3800,") != s.npos) { puts("picture: the game draws 3800 with the wrong sprite sheet"); return 1; }
+                if (limit < 600) continue;
+                size_t holes = 0, extra = 0; for (size_t i = 3; i < q.rgba.size(); i += 4) { holes += p.rgba[i] && q.rgba[i] < 200; extra += !p.rgba[i] && q.rgba[i] > 60; }
+                if (off(q) > 6 || holes > (clear ? 300u : 0u) || extra > 300) { printf("picture: off by %.1f, %zu holes, %zu too much\n", off(q), holes, extra); return 1; }
+            }
+        }
+        if (!buildMosaic({&p, 1}, 600, {}, [](float f) { return f < .3f; }).shapes.empty() || !buildMosaic({}, 600).shapes.empty()) { puts("picture: does not stop"); return 1; }
+        for (auto [w, h] : {std::pair{1, 1}, {3, 2}, {2000, 2}, {2, 700}}) { Picture t {w, h, std::vector<uint8_t>(size_t(w) * h * 4, 255)}; drawMosaic(buildMosaic({&t, 1}, 300), 64); }
+        // An animation: every picture is its own, what they share is there once, each one is switched on and off.
+        std::vector<Picture> film; for (int f = 0; f < 4; f++) {
+            Picture t {320, 200, {}};
+            for (int y = 0; y < t.h; y++) for (int x = 0; x < t.w; x++) { bool in = std::hypot(x - 60 - f * 65, y - 100) < 35; for (int v : {in ? 250 : 30 + x / 4, in ? 200 : 40 + y / 2, in ? 40 : 120, 255}) t.rgba.push_back(uint8_t(v)); }
+            film.push_back(t);
+        }
+        auto m = buildMosaic(film, 800); size_t same = 0; for (auto& s : m.shapes) same += s.frame < 0;
+        if (m.frames != 4 || m.shapes.size() > 800 || !same || same == m.shapes.size()) { puts("animation: wrong objects"); return 1; }
+        for (int f = 0; f < 4; f++) { auto q = drawMosaic(m, 320, f); double d = 0; for (size_t i = 0; i < q.rgba.size() && i < film[f].rgba.size(); i++) d += std::pow(q.rgba[i] - film[f].rgba[i], 2); d = std::sqrt(d / q.rgba.size()); if (d > 8) { printf("animation: picture %d is off by %.1f\n", f, d); return 1; } }
+        for (bool loop : {false, true}) {
+            auto s = mosaicString(m, 900, 300, 300, {3, 4, 5, 6, 7}, -5, 7768, {{11, 12, 13, 14, 21, 22, 23, 24}, .2f, loop});
+            auto count = [&](std::string const& t) { size_t n = 0; for (size_t i = s.find(t); i != s.npos; i = s.find(t, i + 1)) n++; return n; };
+            size_t toggles = count("1,1049,"), spawns = count("1,1268,");
+            if (toggles != (loop ? 11u : 9u) || spawns != (loop ? 5u : 3u) || toggles + spawns > triggerCount(4)) { printf("animation: %zu toggles, %zu spawns\n", toggles, spawns); return 1; }
+        }
+    }
     puts("ok");
 }

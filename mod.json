@@ -3,7 +3,7 @@
 	"gd": { "win": "2.2091", "mac": "2.2091", "android": "2.2091", "ios": "2.2091" },
 	"id": "noxel.claudium",
 	"name": "Claudium",
-	"version": "v1.6.0",
+	"version": "v1.7.1",
 	"developer": "Noxel",
 	"description": "Decorates your level in the editor. Pick a style, preview it on your own level, use it.",
 	"tags": ["editor", "utility"],

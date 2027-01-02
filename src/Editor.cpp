@@ -34,6 +34,7 @@ namespace {
 
 // Second editor layer of everything the mod creates. It is saved with the level,
 // so the deco can still be removed after reopening it.
+constexpr int MARK_PICTURE = 7768;  // a picture made of objects, deco leaves it alone
 constexpr int MARK_DECO = 7771;
 constexpr int MARK_HIDDEN = 7772;   // layout objects the mod has hidden: this plus the layer they had before
 constexpr int MARK_LAYERS = 1000;
@@ -118,7 +119,7 @@ Scan scan(LevelEditorLayer* lel, bool plain = false) {
     for (auto& p : lel->m_playerPoints) s.layout.trail.push_back({p.x, p.y - GROUND});
     size_t decor = 0;
     for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) {
-        if (!o || o->m_editorLayer2 == MARK_DECO || o->m_editorLayer2 == MARK_LINES) continue;
+        if (!o || o->m_editorLayer2 == MARK_DECO || o->m_editorLayer2 == MARK_LINES || o->m_editorLayer2 == MARK_PICTURE) continue;
         bool block = o->m_editorLayer2 == MARK_BLOCK;
         if (block && plain) continue;
         // The spikes and saws of a structure count as such, even without a hitbox.
@@ -186,12 +187,12 @@ void addChannels(GameObject* o, std::unordered_set<int>& used) {
 }
 
 // A block of channels that no object and no trigger uses.
-int freeChannels(LevelEditorLayer* lel) {
+int freeChannels(LevelEditorLayer* lel, int count = deco::CHANNEL_COUNT) {
     std::unordered_set<int> used;
     for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) if (o) addChannels(o, used);
     for (int first = 950; first > 0; first--) {
         bool ok = true;
-        for (int i = 0; i < deco::CHANNEL_COUNT && ok; i++) ok = !used.contains(first + i);
+        for (int i = 0; i < count && ok; i++) ok = !used.contains(first + i);
         if (ok) return first;
     }
     return 0;
@@ -432,6 +433,50 @@ size_t editor::remove(LevelEditorLayer* lel) {
     return n;
 }
 
+Result<size_t> editor::placePicture(LevelEditorLayer* lel, deco::Mosaic const& picture, float height, float seconds, bool loop) {
+    if (lel->m_playbackMode != PlaybackMode::Not) return Err("Stop the playtest first.");
+    // All pictures share their channels, one for every step of opacity. Every object makes its own colour out of it.
+    std::array<int, deco::OPACITIES> channels {};
+    for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) if (o && o->m_editorLayer2 == MARK_PICTURE && o->m_baseColor && o->m_baseColor->m_colorID > 0 && o->m_baseColor->m_colorID < 1000) {
+        auto c = getColor(lel, o->m_baseColor->m_colorID); channels[std::clamp(int(std::lround(c.opacity * deco::OPACITIES)), 1, deco::OPACITIES) - 1] = c.channel;
+    }
+    if (std::find(channels.begin(), channels.end(), 0) != channels.end()) {
+        int first = freeChannels(lel, deco::OPACITIES); if (!first) return Err("No free color channels left.");
+        for (int i = 0; i < deco::OPACITIES; i++) channels[i] = first + i;
+    }
+    deco::Motion motion {{}, seconds, loop};
+    if (picture.frames > 1) {
+        std::vector<int> spare; freeGroups(lel, spare); size_t n = size_t(picture.frames) * 2;
+        if (spare.size() < n) return Err("Not enough free groups left.");
+        motion.groups.assign(spare.begin(), spare.begin() + n);
+    }
+    auto win = CCDirector::get()->getWinSize();
+    auto at = lel->m_objectLayer->convertToNodeSpace(win / 2);
+    // Nothing may end up in front of the start of the level or in the ground.
+    float x = std::max(at.x, height * picture.w / std::max(1, picture.h) / 2), y = std::max(at.y - GROUND, height / 2);
+    for (int i = 0; i < deco::OPACITIES; i++) setColor(lel, {channels[i], {255, 0, 0}, float(i + 1) / deco::OPACITIES, false, 0, 0});
+    lel->levelSettingsUpdated();
+    auto placed = lel->createObjectsFromString(deco::mosaicString(picture, x, y, height, channels, int(ZLayer::B5), MARK_PICTURE, motion), true, true);
+    if (!placed || !placed->count()) return Err("The picture could not be placed.");
+    size_t n = placed->count();
+    lel->m_editorUI->deselectAll();
+    // What hides the pictures before the level starts has to stay where it is.
+    auto movable = CCArray::create(); for (auto o : CCArrayExt<GameObject*>(placed)) if (o && o->getPositionX() > 0) movable->addObject(o);
+    lel->m_editorUI->selectObjects(movable, true);
+    refresh(lel);
+    return Ok(n);
+}
+
+size_t editor::removePictures(LevelEditorLayer* lel) {
+    if (lel->m_playbackMode != PlaybackMode::Not) return 0;
+    std::vector<Ref<GameObject>> gone;
+    for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) if (o && o->m_editorLayer2 == MARK_PICTURE) gone.push_back(o);
+    lel->m_editorUI->deselectAll();
+    for (auto& o : gone) lel->removeObject(o, true);
+    refresh(lel);
+    return gone.size();
+}
+
 editor::Range editor::visibleRange(LevelEditorLayer* lel) {
     auto win = CCDirector::get()->getWinSize();
     return {lel->m_objectLayer->convertToNodeSpace({0, 0}).x, lel->m_objectLayer->convertToNodeSpace({win.width, 0}).x};
@@ -545,6 +590,7 @@ Result<editor::Stripped> editor::makeLayout(LevelEditorLayer* lel, bool showHidd
     for (auto o : CCArrayExt<GameObject*>(lel->m_objects)) {
         if (!o) continue;
         if (isStructure(o)) { done.kept++; continue; }
+        if (o->m_editorLayer2 == MARK_PICTURE) { gone.push_back(o); continue; }     // with the triggers of an animation
         bool decoration = isDecoration(o);
         if (o->m_isHide && !isBuilt(o)) {
             if (decoration || isTrigger(o)) { done.hidden += !isTrigger(o); continue; }
