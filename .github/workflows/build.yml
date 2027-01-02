@@ -16,7 +16,7 @@ jobs:
         config:
           - { name: Windows, os: windows-latest }
           - { name: macOS, os: macos-15-intel }
-          - { name: iOS, os: macos-15-intel, target: iOS }
+          - { name: iOS, os: macos-15-intel, target: iOS, args: -DCMAKE_OSX_ARCHITECTURES=arm64 }
           - { name: Android32, os: ubuntu-latest, target: Android32 }
           - { name: Android64, os: ubuntu-latest, target: Android64 }
     name: ${{ matrix.config.name }}
@@ -27,6 +27,7 @@ jobs:
         with:
           combine: true
           target: ${{ matrix.config.target }}
+          configure-args: ${{ matrix.config.args }}
 
   package:
     name: One file for all platforms
